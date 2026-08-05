@@ -55,14 +55,20 @@ class BackupManager @Inject constructor(
 
     /** @return true if a probe file can be created+deleted in the folder. */
     suspend fun checkWritable(treeUri: Uri): Boolean {
-        return runCatching {
+        return try {
             val probe = DocumentsContract.createDocument(
                 context.contentResolver, treeUri, "application/octet-stream",
                 "feign-probe-${System.currentTimeMillis()}",
-            ) ?: return false
+            ) ?: run {
+                android.util.Log.e("BackupManager", "checkWritable: createDocument returned null")
+                return false
+            }
             runCatching { DocumentsContract.deleteDocument(context.contentResolver, probe) }
             true
-        }.getOrDefault(false)
+        } catch (e: Exception) {
+            android.util.Log.e("BackupManager", "checkWritable failed", e)
+            false
+        }
     }
 
     private fun prune(treeUri: Uri, keep: Int) {
