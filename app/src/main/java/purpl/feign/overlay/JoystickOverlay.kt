@@ -1,6 +1,8 @@
 package purpl.feign.overlay
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.text.InputType
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -13,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -43,13 +46,11 @@ class JoystickOverlay @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
 
-    @Volatile private var units = 1 // 1 unit = 50 m; +/- steps adjust this
+    @Volatile private var stepM = 55 // metres moved per nudge (min 1)
     private var view: View? = null
     private var params: WindowManager.LayoutParams? = null
     private var repeatRunnable: Runnable? = null
     private var stepLabelView: TextView? = null
-
-    private val stepMetres: Double get() = units * 50.0
 
     fun hasPermission(): Boolean = Settings.canDrawOverlays(context)
 
@@ -57,7 +58,7 @@ class JoystickOverlay @Inject constructor(
         scope.launch {
             settings.settings.collect { prefs ->
                 val m = prefs.joystickStepDegrees * 111_000.0
-                units = (m / 50.0).roundToInt().coerceAtLeast(1)
+                stepM = m.roundToInt().coerceIn(1, 10000)
             }
         }
     }
@@ -225,13 +226,13 @@ class JoystickOverlay @Inject constructor(
         layoutParams = LinearLayout.LayoutParams(stepBtn(), stepBtn())
         stepLabelView = this
         text = stepText()
+        setOnClickListener { showStepInput() } // tap to type a custom step
     }
 
     private fun stepText(): String {
-        val m = (units * 50.0).roundToInt()
+        val m = stepM
         return if (m >= 1000) {
-            val km = m / 1000.0
-            if (km == km.toInt().toDouble()) "${km.toInt()}km" else "%.1fkm".format(km)
+            if (m % 1000 == 0) "${m / 1000}km" else "%.1fkm".format(m / 1000.0)
         } else "${m}m"
     }
 
@@ -239,16 +240,53 @@ class JoystickOverlay @Inject constructor(
         stepLabelView?.text = stepText()
     }
 
-    private fun changeStep(delta: Int) {
-        units = (units + delta).coerceIn(1, 200)
-        updateStepLabel()
-        scope.launch { settings.setJoystickStep(units * 50.0 / 111_000.0) }
+    private fun stepDelta(): Int = when {
+        stepM >= 5000 -> 1000
+        stepM >= 1000 -> 500
+        stepM >= 100 -> 100
+        stepM >= 20 -> 10
+        else -> 1
     }
 
-    private fun nudgeUp() = engine.nudge(stepMetres / 111_000.0, 0.0)
-    private fun nudgeDown() = engine.nudge(-stepMetres / 111_000.0, 0.0)
-    private fun nudgeLeft() = engine.nudge(0.0, -stepMetres / 111_000.0)
-    private fun nudgeRight() = engine.nudge(0.0, stepMetres / 111_000.0)
+    private fun changeStep(sign: Int) {
+        stepM = (stepM + sign * stepDelta()).coerceIn(1, 10000)
+        updateStepLabel()
+        persistStep()
+    }
+
+    private fun persistStep() {
+        val degrees = stepM / 111_000.0
+        scope.launch { settings.setJoystickStep(degrees) }
+    }
+
+    private fun showStepInput() {
+        val input = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(stepM.toString())
+            setSelection(text.length)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        AlertDialog.Builder(context)
+            .setTitle("Step size (metres)")
+            .setView(input)
+            .setPositiveButton("OK") { _, _ ->
+                input.text.toString().toIntOrNull()?.coerceIn(1, 10000)?.let { new ->
+                    stepM = new
+                    updateStepLabel()
+                    persistStep()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun nudgeUp() = engine.nudge(stepM / 111_000.0, 0.0)
+    private fun nudgeDown() = engine.nudge(-stepM / 111_000.0, 0.0)
+    private fun nudgeLeft() = engine.nudge(0.0, -stepM / 111_000.0)
+    private fun nudgeRight() = engine.nudge(0.0, stepM / 111_000.0)
 
     private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
         setColor(color)

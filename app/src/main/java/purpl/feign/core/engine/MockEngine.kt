@@ -47,6 +47,9 @@ data class MockUiState(
     val trip: TripInfo? = null,
     val providersActive: Set<String> = emptySet(),
     val fusedActive: Boolean = false,
+    // Joystick/offset from the anchored fixed position (the favourite is never altered).
+    val offsetLat: Double = 0.0,
+    val offsetLng: Double = 0.0,
     val error: String? = null,
 )
 
@@ -117,12 +120,18 @@ class MockEngine @Inject constructor(
 
     fun stopTrip() = stop()
 
-    /** Nudges the current (or fixed) position by [dLatDegrees]/[dLngDegrees] on the next tick. */
+    /**
+     * Nudges the reported position. In FIXED mode this offsets from the anchored fixed point,
+     * so the fixed/favourite location itself is never changed (only `current` moves).
+     */
     fun nudge(dLatDegrees: Double, dLngDegrees: Double) {
         _state.update { s ->
             val base = s.current ?: s.fixed ?: return@update s
-            val moved = base.nudged(dLatDegrees, dLngDegrees).let { it.copy(lat = it.lat, lng = it.lng) }
-            s.copy(current = moved, fixed = if (s.mode == MockMode.FIXED) moved else s.fixed)
+            s.copy(
+                offsetLat = s.offsetLat + dLatDegrees,
+                offsetLng = s.offsetLng + dLngDegrees,
+                current = base.nudged(s.offsetLat + dLatDegrees, s.offsetLng + dLngDegrees),
+            )
         }
     }
 
@@ -151,7 +160,7 @@ class MockEngine @Inject constructor(
                 .onFailure { e -> _state.update { s -> s.copy(error = (s.error ?: "") + "\nFused/GMS: " + (e.message ?: "")) } }
         }
 
-        _state.update { it.copy(mode = mode, current = startPoint, providersActive = aosp, fusedActive = fusedActive, error = null) }
+        _state.update { it.copy(mode = mode, current = startPoint, providersActive = aosp, fusedActive = fusedActive, offsetLat = 0.0, offsetLng = 0.0, error = null) }
 
         // Keep the process alive in the background and show the persistent status.
         ContextCompat.startForegroundService(context, Intent(context, MockForegroundService::class.java))
@@ -192,7 +201,7 @@ class MockEngine @Inject constructor(
 
     private fun computeNextPosition(s: MockUiState): GeoPoint? {
         return when (s.mode) {
-            MockMode.FIXED -> s.fixed ?: s.current
+            MockMode.FIXED -> s.fixed?.nudged(s.offsetLat, s.offsetLng) ?: s.current
             MockMode.TRIP -> {
                 val t = s.trip ?: return s.current
                 if (t.finished) return null
