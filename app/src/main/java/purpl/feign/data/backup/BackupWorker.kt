@@ -20,7 +20,7 @@ import java.util.Locale
  * folder. Fully offline; no storage permission (persistable tree URI instead).
  */
 class BackupWorker @AssistedInject constructor(
-    @Assisted @ApplicationContext private val context: Context,
+    @ApplicationContext private val context: Context,
     @Assisted params: WorkerParameters,
     private val bookmarks: BookmarksRepository,
     private val settings: SettingsRepository,
