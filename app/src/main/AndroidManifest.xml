@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- Registers this app in Developer options → "Select mock location app".
+         A development/signature permission (not runtime-granted); required for the
+         app to appear in the mock-location picker so the mock API will accept it. -->
+    <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION"
+        tools:ignore="ProtectedPermissions" />
+
     <application
         android:name=".FeignApp"
         android:allowBackup="true"
