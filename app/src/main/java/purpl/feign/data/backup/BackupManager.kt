@@ -35,7 +35,7 @@ class BackupManager @Inject constructor(
         val created = try {
             DocumentsContract.createDocument(
                 context.contentResolver,
-                treeUri,
+                folderDocument(treeUri),
                 "application/json",
                 "feign-backup-${STAMP.format(Date())}.json",
             )
@@ -59,7 +59,7 @@ class BackupManager @Inject constructor(
         if (isSubFolder(treeUri)) return false
         return try {
             val probe = DocumentsContract.createDocument(
-                context.contentResolver, treeUri, "application/octet-stream",
+                context.contentResolver, folderDocument(treeUri), "application/octet-stream",
                 "feign-probe-${System.currentTimeMillis()}",
             ) ?: run {
                 android.util.Log.e("BackupManager", "checkWritable: createDocument returned null")
@@ -72,6 +72,10 @@ class BackupManager @Inject constructor(
             false
         }
     }
+
+    /** The folder's own document URI (avoids emulator tree-URI createDocument bug). */
+    private fun folderDocument(treeUri: Uri): Uri =
+        DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
 
     private fun isSubFolder(treeUri: Uri): Boolean =
         treeUri.toString().contains("%2F") || treeUri.path?.substringAfterLast('/')?.contains('/') == true
