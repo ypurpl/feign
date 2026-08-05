@@ -86,9 +86,14 @@ class AppViewModel @Inject constructor(
     }
 
     fun setFromInputsAndStart() {
-        val lat = latInput.value.toDoubleOrNull() ?: return
-        val lng = lngInput.value.toDoubleOrNull() ?: return
+        val lat = latInput.value.toDoubleOrNull()
+        val lng = lngInput.value.toDoubleOrNull()
+        if (lat == null || lng == null) {
+            geoNotice.value = "Enter a valid latitude and longitude."
+            return
+        }
         if (lat in -90.0..90.0 && lng in -180.0..180.0) startFixed(GeoPoint(lat, lng))
+        else geoNotice.value = "Coordinates out of range."
     }
 
     fun startFixed(point: GeoPoint) {
