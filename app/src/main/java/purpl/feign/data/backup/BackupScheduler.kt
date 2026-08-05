@@ -2,9 +2,11 @@ package purpl.feign.data.backup
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +21,14 @@ class BackupScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val workManager get() = WorkManager.getInstance(context)
+
+    /** Immediate one-off backup ("Backup now"). */
+    fun backupNow() {
+        val request = OneTimeWorkRequestBuilder<BackupWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_REQUIRED).build())
+            .build()
+        workManager.enqueueUniqueWork(UNIQUE_NAME_NOW, ExistingWorkPolicy.REPLACE, request)
+    }
 
     suspend fun ensureScheduled(settings: Flow<AppSettings>) = reschedule(settings)
 
@@ -44,5 +54,6 @@ class BackupScheduler @Inject constructor(
 
     companion object {
         private const val UNIQUE_NAME = "bookmarks_auto_backup"
+        private const val UNIQUE_NAME_NOW = "bookmarks_backup_now"
     }
 }

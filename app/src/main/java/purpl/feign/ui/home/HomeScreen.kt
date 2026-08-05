@@ -162,9 +162,9 @@ private fun StatusCard(active: Boolean, current: GeoPoint?, error: String?) {
 private fun JoystickRow(enabled: Boolean, canDraw: Boolean, onToggle: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Joystick overlay", style = MaterialTheme.typography.titleMedium)
+            Text("Joystick", style = MaterialTheme.typography.titleMedium)
             Text(
-                if (!canDraw) "Requires 'Display over other apps' permission" else "Controlled over other apps while mocking",
+                if (!canDraw) "Grant overlay access" else "Overlay while mocking",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -186,16 +186,16 @@ private fun FavouritesSection(
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Favourites (${bookmarks.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("Favourites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = onAddCurrent, enabled = canAddCurrent) {
-                    Text("+ Add current")
+                    Text("Add current")
                 }
             }
             if (bookmarks.isEmpty()) {
-                Text("No favourites yet.", style = MaterialTheme.typography.bodySmall)
+                Text("No favourites.", style = MaterialTheme.typography.bodySmall)
             } else {
                 TextButton(onClick = onToggleExpanded, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (expanded) "Hide favourites" else "Show favourites")
+                    Text(if (expanded) "Hide" else "Show")
                 }
                 if (expanded) {
                     bookmarks.forEach { b ->
@@ -221,7 +221,7 @@ private fun EditBookmarkDialog(initial: String, onDismiss: () -> Unit, onSave: (
     var label by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit favourite") },
+        title = { Text("Rename") },
         text = { OutlinedTextField(label, { label = it }, label = { Text("Name") }, singleLine = true) },
         confirmButton = { TextButton(onClick = { onSave(label) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

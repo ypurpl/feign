@@ -175,6 +175,7 @@ class AppViewModel @Inject constructor(
         backupScheduler.reschedule(settingsRepository.settings)
     }
     fun setBackupFolderUri(uri: String?) = viewModelScope.launch { settingsRepository.setBackupFolderUri(uri) }
+    fun backupNow() = backupScheduler.backupNow()
     fun setFusedGms(v: Boolean) = viewModelScope.launch { settingsRepository.setFusedGms(v) }
 
     /** Joystick master switch: default off; enabling requires overlay permission. */

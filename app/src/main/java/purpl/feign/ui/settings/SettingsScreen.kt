@@ -17,6 +17,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -36,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.ui.AppViewModel
 import kotlin.math.roundToInt
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun SettingsScreen(viewModel: AppViewModel) {
@@ -54,38 +57,46 @@ fun SettingsScreen(viewModel: AppViewModel) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
 
-        SectionTitle("Appearance")
+        SectionTitle("Theme")
         ThemePicker(settings.themeMode, viewModel::setThemeMode)
 
         HorizontalDivider()
         SectionTitle("Mocking")
         SettingSwitch("GPS provider", settings.gpsProvider) { v -> viewModel.setProviders(v, settings.networkProvider) }
         SettingSwitch("Network provider", settings.networkProvider) { v -> viewModel.setProviders(settings.gpsProvider, v) }
-        SettingSwitch("Fused/GMS (experimental)", settings.fusedGmsEnabled, hint = "Requires Play services; not reliable on all ROMs") { viewModel.setFusedGms(it) }
+        SettingSwitch("Fused (GMS)", settings.fusedGmsEnabled) { viewModel.setFusedGms(it) }
 
         HorizontalDivider()
-        SectionTitle("Behaviour")
+        SectionTitle("Options")
         SliderSetting("Update frequency", valueMs = settings.updateFrequencyMs, range = 200.0..10000.0,
             onValue = { viewModel.setUpdateFrequency(it.toLong()) }, fmt = { it.toLong().toString() + " ms" })
-        SliderSetting("Joystick step (~metres)", valueDeg = settings.joystickStepDegrees, range = 0.00005..0.01,
+        SliderSetting("Step", valueDeg = settings.joystickStepDegrees, range = 0.00005..0.01,
             onValue = { viewModel.setJoystickStep(it) }, fmt = { (it * 111_000.0).roundToInt().toString() + " m" })
-        SettingSwitch("Continue at destination after trip", settings.continueAfterTrip) { viewModel.setContinueAfterTrip(it) }
+        SettingSwitch("Stay at end", settings.continueAfterTrip) { viewModel.setContinueAfterTrip(it) }
 
         HorizontalDivider()
-        SectionTitle("Joystick overlay")
-        SettingSwitch("Show over other apps while mocking", settings.joystickEnabled, hint = "Defaults off; enabling requests Display-over-other-apps") { viewModel.toggleJoystick(it) }
-        SettingSwitch("Auto-show when mocking starts", settings.autoShowJoystick, hint = "Only if already enabled + granted") { viewModel.setAutoShowJoystick(it) }
+        SectionTitle("Joystick")
+        SettingSwitch("Show while mocking", settings.joystickEnabled, hint = "Requests overlay permission") { viewModel.toggleJoystick(it) }
+        SettingSwitch("Auto-show", settings.autoShowJoystick) { viewModel.setAutoShowJoystick(it) }
 
         HorizontalDivider()
-        SectionTitle("Bookmark backup")
+        SectionTitle("Backup")
         BackupIntervalPicker(settings.backupIntervalDays) { viewModel.setBackupIntervalDays(it) }
-        OutlinedButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (settings.backupFolderUri != null) "Change backup folder" else "Choose backup folder")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.weight(1f)) {
+                Text("Folder")
+            }
+            Button(onClick = { viewModel.backupNow() }, enabled = settings.backupFolderUri != null, modifier = Modifier.weight(1f)) {
+                Text("Backup now")
+            }
         }
-        settings.backupFolderUri?.let { Text("Backups go to: $it", style = MaterialTheme.typography.bodySmall) }
-        Text("Backs up bookmarks as JSON, fully offline.", style = MaterialTheme.typography.bodySmall)
+        Text(lastBackup(settings.lastBackupAtMs), style = MaterialTheme.typography.bodySmall)
     }
 }
+
+private fun lastBackup(ms: Long): String =
+    if (ms <= 0L) "No backup yet"
+    else "Last backup: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
 
 @Composable
 private fun SectionTitle(text: String) {

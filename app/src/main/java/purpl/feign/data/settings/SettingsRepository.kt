@@ -34,6 +34,7 @@ data class AppSettings(
     // Auto-backup of bookmarks (0 = disabled).
     val backupIntervalDays: Int = 0,
     val backupFolderUri: String? = null,
+    val lastBackupAtMs: Long = 0L,
 )
 
 @Singleton
@@ -52,6 +53,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val AUTO_SHOW_JOYSTICK = booleanPreferencesKey("auto_show_joystick")
         val BACKUP_INTERVAL_DAYS = intPreferencesKey("backup_interval_days")
         val BACKUP_FOLDER_URI = stringPreferencesKey("backup_folder_uri")
+        val LAST_BACKUP_AT = longPreferencesKey("last_backup_at_ms")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -69,6 +71,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             autoShowJoystick = p[Keys.AUTO_SHOW_JOYSTICK] ?: false,
             backupIntervalDays = p[Keys.BACKUP_INTERVAL_DAYS] ?: 0,
             backupFolderUri = p[Keys.BACKUP_FOLDER_URI],
+            lastBackupAtMs = p[Keys.LAST_BACKUP_AT] ?: 0L,
         )
     }
 
@@ -85,6 +88,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setBackupFolderUri(uri: String?) = edit {
         if (uri == null) it.remove(Keys.BACKUP_FOLDER_URI) else it[Keys.BACKUP_FOLDER_URI] = uri
     }
+    suspend fun setLastBackupAt(ms: Long) = edit { it[Keys.LAST_BACKUP_AT] = ms }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit { prefs -> block(prefs) }

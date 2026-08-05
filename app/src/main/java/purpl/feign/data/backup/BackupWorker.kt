@@ -48,6 +48,7 @@ class BackupWorker @AssistedInject constructor(
         if (!ok) return Result.retry()
 
         prune(treeUri, keep = 10)
+        settings.setLastBackupAt(System.currentTimeMillis())
         return Result.success()
     }
 
