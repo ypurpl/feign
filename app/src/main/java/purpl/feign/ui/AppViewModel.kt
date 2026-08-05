@@ -1,6 +1,9 @@
 package purpl.feign.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,6 +49,9 @@ class AppViewModel @Inject constructor(
     val pendingGeo = MutableStateFlow<GeoPoint?>(null)
     val geoNotice = MutableStateFlow<String?>(null)
     val overlayRequestToken = MutableStateFlow(0L)
+    val notifRequestToken = MutableStateFlow(0L)
+
+    private var pendingAction: (() -> Unit)? = null
 
     init {
         viewModelScope.launch {
@@ -85,12 +91,32 @@ class AppViewModel @Inject constructor(
         if (lat in -90.0..90.0 && lng in -180.0..180.0) startFixed(GeoPoint(lat, lng))
     }
 
-    fun clearPendingGeo() { pendingGeo.value = null }
-
     fun startFixed(point: GeoPoint) {
         latInput.value = point.lat.toString()
         lngInput.value = point.lng.toString()
         engine.startFixed(point)
+    }
+
+    fun clearPendingGeo() { pendingGeo.value = null }
+
+    fun canPostNotifications(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Runs [action], requesting the runtime notification permission first if needed. */
+    fun requestNotifIfNeeded(action: () -> Unit) {
+        if (canPostNotifications()) {
+            action()
+        } else {
+            pendingAction = action
+            notifRequestToken.update { it + 1 }
+        }
+    }
+
+    fun onNotificationPermissionResult(granted: Boolean) {
+        val action = pendingAction ?: return
+        pendingAction = null
+        if (granted) action()
     }
 
     fun stop() = engine.stop()
@@ -115,6 +141,8 @@ class AppViewModel @Inject constructor(
     }
     fun startFixedFromBookmark(b: Bookmark) = startFixed(GeoPoint(b.lat, b.lng))
     fun deleteBookmark(b: Bookmark) = viewModelScope.launch { bookmarksRepository.delete(b) }
+    fun renameBookmark(b: Bookmark, label: String) =
+        viewModelScope.launch { bookmarksRepository.upsert(b.copy(label = label)) }
     suspend fun importJson(json: String): Int = bookmarksRepository.importJson(json)
     fun exportJson(): String {
         val list = bookmarks.value

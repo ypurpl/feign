@@ -11,6 +11,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,6 +53,7 @@ fun HomeScreen(viewModel: AppViewModel) {
     val lng by viewModel.lngInput.collectAsStateWithLifecycle()
     var pendingMessage by remember { mutableStateOf<String?>(null) }
     var showFavs by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Bookmark?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.geoNotice.collectLatest { notice ->
@@ -82,11 +85,19 @@ fun HomeScreen(viewModel: AppViewModel) {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { viewModel.setFromInputsAndStart() }, modifier = Modifier.weight(1f)) {
+            Button(
+                onClick = { viewModel.requestNotifIfNeeded { viewModel.setFromInputsAndStart() } },
+                modifier = Modifier.weight(1f),
+            ) {
                 Text(if (state.mode == MockMode.IDLE) "Start" else "Apply position")
             }
             OutlinedButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
                 Text("Open in maps")
+            }
+        }
+        if (state.mode != MockMode.IDLE) {
+            Button(onClick = { viewModel.stop() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Stop spoofing")
             }
         }
 
@@ -106,9 +117,21 @@ fun HomeScreen(viewModel: AppViewModel) {
             canAddCurrent = state.current != null || state.fixed != null,
             onToggleExpanded = { showFavs = !showFavs },
             onAddCurrent = { viewModel.addCurrentToFavourites() },
-            onStart = { viewModel.startFixedFromBookmark(it) },
+            onStart = { b -> viewModel.requestNotifIfNeeded { viewModel.startFixedFromBookmark(b) } },
+            onEdit = { b -> editing = b },
             onDelete = { viewModel.deleteBookmark(it) },
         )
+
+        editing?.let { b ->
+            EditBookmarkDialog(
+                initial = b.label,
+                onDismiss = { editing = null },
+                onSave = { newLabel ->
+                    if (newLabel.isNotBlank()) viewModel.renameBookmark(b, newLabel)
+                    editing = null
+                },
+            )
+        }
     }
 }
 
@@ -149,6 +172,7 @@ private fun FavouritesSection(
     onToggleExpanded: () -> Unit,
     onAddCurrent: () -> Unit,
     onStart: (Bookmark) -> Unit,
+    onEdit: (Bookmark) -> Unit,
     onDelete: (Bookmark) -> Unit,
 ) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -174,6 +198,7 @@ private fun FavouritesSection(
                                     Text("${b.lat}, ${b.lng}", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
+                            IconButton(onClick = { onEdit(b) }) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
                             IconButton(onClick = { onDelete(b) }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
                         }
                     }
@@ -181,4 +206,16 @@ private fun FavouritesSection(
             }
         }
     }
+}
+
+@Composable
+private fun EditBookmarkDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var label by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit favourite") },
+        text = { OutlinedTextField(label, { label = it }, label = { Text("Name") }, singleLine = true) },
+        confirmButton = { TextButton(onClick = { onSave(label) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

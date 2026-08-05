@@ -1,5 +1,6 @@
 package purpl.feign
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,6 +30,11 @@ class MainActivity : ComponentActivity() {
             if (SystemSettingsLinks.canDrawOverlays(this)) viewModel.overlayPermissionGranted()
         }
 
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.onNotificationPermissionResult(granted)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -37,6 +43,9 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.overlayRequestToken.collect { token ->
                     if (token > 0L) SystemSettingsLinks.requestOverlayPermission(this@MainActivity)
+                }
+                viewModel.notifRequestToken.collect { token ->
+                    if (token > 0L) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
         }

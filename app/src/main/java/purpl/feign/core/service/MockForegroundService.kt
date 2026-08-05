@@ -18,23 +18,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import purpl.feign.MainActivity
 import purpl.feign.R
 import purpl.feign.core.engine.MockEngine
 import purpl.feign.core.engine.MockMode
+import purpl.feign.data.bookmarks.BookmarksRepository
 import purpl.feign.data.settings.SettingsRepository
 import purpl.feign.overlay.JoystickOverlay
 import javax.inject.Inject
+import kotlin.math.abs
 
 /**
- * Foreground service that keeps mocking alive in the background, hosts the persistent
- * status notification, and (when enabled + permission granted) shows the joystick
- * overlay — which is only visible while mocking is active, per the product spec.
+ * Foreground service that keeps mocking alive in the background, hosts a clean status
+ * notification (current location, named from favourites when it matches, with a Stop
+ * action), and (when enabled + granted) shows the joystick overlay — only while mocking.
  *
- * Uses foregroundServiceType=specialUse so no location runtime permission is needed
- * (mocking is developer-gated).
+ * Uses foregroundServiceType=specialUse so no location runtime permission is needed.
  */
 @AndroidEntryPoint
 class MockForegroundService : android.app.Service() {
@@ -42,12 +42,16 @@ class MockForegroundService : android.app.Service() {
     @Inject lateinit var engine: MockEngine
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var overlay: JoystickOverlay
+    @Inject lateinit var bookmarks: BookmarksRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var overlayShown = false
+    private var lastNotifiedText: String? = null
+    private lateinit var notificationManager: NotificationManager
 
     override fun onCreate() {
         super.onCreate()
+        notificationManager = getSystemService()!!
         createChannel()
     }
 
@@ -55,13 +59,14 @@ class MockForegroundService : android.app.Service() {
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildForegroundNotification(),
+            buildNotification("Mocking active…"),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } else {
                 0
             },
         )
+        observeNotification()
         observeOverlay()
         return START_STICKY
     }
@@ -71,8 +76,26 @@ class MockForegroundService : android.app.Service() {
     override fun onDestroy() {
         overlay.hide()
         overlayShown = false
+        notificationManager.cancel(NOTIFICATION_ID)
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun observeNotification() {
+        scope.launch {
+            combine(engine.state, bookmarks.observeAll()) { state, favs -> state to favs }
+                .collect { (state, favs) ->
+                    if (state.mode == MockMode.IDLE) return@collect
+                    val label = state.current?.let { p ->
+                        favs.firstOrNull { abs(it.lat - p.lat) < 1e-4 && abs(it.lng - p.lng) < 1e-4 }?.label
+                    }
+                    val text = label ?: state.current?.let { "${it.lat}, ${it.lng}" } ?: "Mocking active…"
+                    if (text != lastNotifiedText) {
+                        lastNotifiedText = text
+                        notificationManager.notify(NOTIFICATION_ID, buildNotification(text))
+                    }
+                }
+        }
     }
 
     private fun observeOverlay() {
@@ -93,17 +116,25 @@ class MockForegroundService : android.app.Service() {
         }
     }
 
-    private fun buildForegroundNotification(): Notification {
+    private fun buildNotification(text: String): Notification {
+        val stopIntent = PendingIntent.getBroadcast(
+            this,
+            1,
+            Intent(this, MockControlReceiver::class.java).setAction(MockControlReceiver.ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_location)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.app_tagline))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
+            .addAction(0, getString(R.string.notif_stop), stopIntent)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
@@ -114,7 +145,7 @@ class MockForegroundService : android.app.Service() {
             getString(R.string.app_name),
             NotificationManager.IMPORTANCE_LOW,
         )
-        getSystemService<NotificationManager>()?.createNotificationChannel(channel)
+        notificationManager.createNotificationChannel(channel)
     }
 
     companion object {

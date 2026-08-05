@@ -115,5 +115,10 @@
                 android:resource="@xml/feign_widget_info" />
         </receiver>
 
+        <!-- Explicit-component receiver for notification/control actions (stop spoofing). -->
+        <receiver
+            android:name=".core.service.MockControlReceiver"
+            android:exported="false" />
+
     </application>
 </manifest>

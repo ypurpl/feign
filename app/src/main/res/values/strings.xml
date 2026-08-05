@@ -10,4 +10,5 @@
     <string name="tile_trip_running">Trip running</string>
 
     <string name="widget_description">Start/stop location mocking and launch favourites</string>
+    <string name="notif_stop">Stop</string>
 </resources>
