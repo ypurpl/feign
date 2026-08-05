@@ -53,7 +53,7 @@ class TripDialogActivity : ComponentActivity() {
         setContent {
             FeignTheme(AppSettings()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    TripDialogContent(engine, repository)
+                    TripDialogContent(engine, repository, onClose = { finish() })
                 }
             }
         }
@@ -61,7 +61,7 @@ class TripDialogActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TripDialogContent(engine: MockEngine, repository: BookmarksRepository) {
+private fun TripDialogContent(engine: MockEngine, repository: BookmarksRepository, onClose: () -> Unit) {
     val state by engine.state.collectAsStateWithLifecycle()
     var bookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
     LaunchedEffect(Unit) { bookmarks = repository.getAll() }
@@ -77,7 +77,7 @@ private fun TripDialogContent(engine: MockEngine, repository: BookmarksRepositor
         if (state.mode == MockMode.TRIP && trip != null) {
             Text("Running — ${(trip.progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
             LinearProgressIndicator(progress = { trip.progress }, modifier = Modifier.fillMaxWidth())
-            Row(Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { if (trip.pausedAtMs == null) engine.pauseTrip() else engine.resumeTrip() }) {
                     Text(if (trip.pausedAtMs == null) "Pause" else "Resume")
                 }
@@ -106,7 +106,7 @@ private fun TripDialogContent(engine: MockEngine, repository: BookmarksRepositor
 
         Row {
             Text("Tip: long-press this tile to return here.", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { finish() }, modifier = Modifier.weight(1f)) { Text("Close") }
+            Button(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Close") }
         }
     }
 }

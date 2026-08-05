@@ -36,7 +36,7 @@ data class TripInfo(
     val elapsedMs: Long get() = accumulatedMs + (if (pausedAtMs == null) System.currentTimeMillis() - startedAtMs else 0)
     val progress: Float
         get() = if (durationSec <= 0) 0f
-        else (elapsedMs / (durationSec * 1000L)).coerceIn(0f, 1f)
+        else (elapsedMs.toFloat() / (durationSec * 1000L).toFloat()).coerceIn(0f, 1f)
     val finished: Boolean get() = elapsedMs >= durationSec * 1000L
 }
 
@@ -81,7 +81,7 @@ class MockEngine @Inject constructor(
             _state.update {
                 it.copy(mode = MockMode.IDLE, current = null, trip = null, providersActive = emptySet(), fusedActive = false, error = null)
             }
-            ContextCompat.stopService(context, Intent(context, MockForegroundService::class.java))
+            context.stopService(Intent(context, MockForegroundService::class.java))
         }
     }
 
@@ -148,7 +148,7 @@ class MockEngine @Inject constructor(
         var fusedActive = false
         if (prefs.fusedGmsEnabled) {
             gmsFused.start(startPoint).onSuccess { fusedActive = true }
-                .onFailure { _state.update { it.copy(error = it.error + "\nFused/GMS: " + it.message) } }
+                .onFailure { e -> _state.update { s -> s.copy(error = (s.error ?: "") + "\nFused/GMS: " + (e.message ?: "")) } }
         }
 
         _state.update { it.copy(mode = mode, current = startPoint, providersActive = aosp, fusedActive = fusedActive, error = null) }
@@ -190,14 +190,16 @@ class MockEngine @Inject constructor(
         }
     }
 
-    private fun computeNextPosition(s: MockUiState): GeoPoint? = when (s.mode) {
-        MockMode.FIXED -> s.fixed ?: s.current
-        MockMode.TRIP -> {
-            val t = s.trip ?: return s.current
-            if (t.finished) return null
-            interpolate(t.start, t.end, t.progress)
+    private fun computeNextPosition(s: MockUiState): GeoPoint? {
+        return when (s.mode) {
+            MockMode.FIXED -> s.fixed ?: s.current
+            MockMode.TRIP -> {
+                val t = s.trip ?: return s.current
+                if (t.finished) return null
+                interpolate(t.start, t.end, t.progress)
+            }
+            MockMode.IDLE -> null
         }
-        MockMode.IDLE -> null
     }
 
     private fun interpolate(a: GeoPoint, b: GeoPoint, t: Float): GeoPoint = GeoPoint(

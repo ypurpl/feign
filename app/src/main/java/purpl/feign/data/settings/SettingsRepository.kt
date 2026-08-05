@@ -86,7 +86,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         if (uri == null) it.remove(Keys.BACKUP_FOLDER_URI) else it[Keys.BACKUP_FOLDER_URI] = uri
     }
 
-    private suspend fun edit(block: androidx.datastore.preferences.core.MutablePreferences.() -> Unit) {
+    private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit { prefs -> block(prefs) }
     }
 }

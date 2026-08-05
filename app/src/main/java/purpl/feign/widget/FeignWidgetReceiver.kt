@@ -36,7 +36,7 @@ class FeignWidgetReceiver : GlanceAppWidgetReceiver() {
             val favs = bookmarks.getAll().map { Triple(it.label, it.lat, it.lng) }
             val manager = GlanceAppWidgetManager(context)
             manager.getGlanceIds(FeignGlanceWidget::class.java).forEach { id ->
-                FeignGlanceWidget().updateSnapshot(context, id, mocking, favs)
+                FeignGlanceWidget.updateSnapshot(context, id, mocking, favs)
             }
         }
     }

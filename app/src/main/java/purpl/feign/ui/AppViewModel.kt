@@ -31,11 +31,12 @@ class AppViewModel @Inject constructor(
     val engine: MockEngine,
     private val settingsRepository: SettingsRepository,
     private val bookmarksRepository: BookmarksRepository,
-    backupScheduler: BackupScheduler,
+    private val backupScheduler: BackupScheduler,
 ) : ViewModel() {
 
     val engineState: StateFlow<MockUiState> = engine.state
-    val settings: StateFlow<AppSettings> = settingsRepository.settings
+    val settings: StateFlow<AppSettings> =
+        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
     val bookmarks: StateFlow<List<Bookmark>> =
         bookmarksRepository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

@@ -41,13 +41,13 @@ class MockProviders @Inject constructor(
                 if (!locationManager.allProviders.contains(provider)) throw IllegalStateException("Provider not present: $provider")
                 locationManager.addTestProvider(
                     provider,
-                    requiresNetwork = false,
-                    requiresSatellite = provider == LocationManager.GPS_PROVIDER,
-                    requiresCell = false,
-                    hasMonetaryCost = false,
-                    supportsAltitude = false,
-                    supportsSpeed = false,
-                    supportsBearing = false,
+                    false,
+                    provider == LocationManager.GPS_PROVIDER,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
                     android.location.Criteria.POWER_LOW,
                     android.location.Criteria.ACCURACY_FINE,
                 )

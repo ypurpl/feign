@@ -105,9 +105,5 @@
                 android:resource="@xml/feign_widget_info" />
         </receiver>
 
-        <!-- Explicit-component broadcast receiver used by Glance widget actions. -->
-        <receiver
-            android:name=".widget.FeignWidgetActionReceiver"
-            android:exported="false" />
     </application>
 </manifest>

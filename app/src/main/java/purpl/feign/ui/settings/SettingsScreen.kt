@@ -66,7 +66,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         HorizontalDivider()
         SectionTitle("Behaviour")
         SliderSetting("Update frequency", valueMs = settings.updateFrequencyMs, range = 200.0..10000.0,
-            onValue = { viewModel.setUpdateFrequency(it) }, fmt = { (it).toString() + " ms" })
+            onValue = { viewModel.setUpdateFrequency(it.toLong()) }, fmt = { it.toLong().toString() + " ms" })
         SliderSetting("Joystick step (~metres)", valueDeg = settings.joystickStepDegrees, range = 0.00005..0.01,
             onValue = { viewModel.setJoystickStep(it) }, fmt = { (it * 111_000.0).roundToInt().toString() + " m" })
         SettingSwitch("Continue at destination after trip", settings.continueAfterTrip) { viewModel.setContinueAfterTrip(it) }
@@ -118,7 +118,7 @@ private fun SliderSetting(
             Text(label, Modifier.weight(1f))
             Text(fmt(v))
         }
-        Slider(value = v.toFloat(), onValueChange = { onValue(it.toDouble()) }, valueRange = range.first.toFloat()..range.last.toFloat())
+        Slider(value = v.toFloat(), onValueChange = { onValue(it.toDouble()) }, valueRange = range.start.toFloat()..range.endInclusive.toFloat())
     }
 }
 

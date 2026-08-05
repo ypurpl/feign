@@ -115,7 +115,7 @@ private fun AddBookmarkDialog(onDismiss: () -> Unit, onSave: (String, Double, Do
         onDismissRequest = onDismiss,
         title = { Text("Add favourite") },
         text = {
-            Column(Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(label, { label = it }, label = { Text("Label") }, singleLine = true)
                 OutlinedTextField(lat, { lat = it }, label = { Text("Latitude") }, singleLine = true)
                 OutlinedTextField(lng, { lng = it }, label = { Text("Longitude") }, singleLine = true)

@@ -110,7 +110,7 @@ class JoystickOverlay @Inject constructor(
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(8.dp(), 8.dp(), 8.dp(), 8.dp())
-            background = rounded(0xE01D1D1D, 24f)
+            background = rounded(0xE01D1D1D.toInt(), 24f)
         }
         root.addView(label("Joystick"))
         val mid = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }

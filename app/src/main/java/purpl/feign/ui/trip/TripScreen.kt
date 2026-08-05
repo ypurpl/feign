@@ -63,7 +63,7 @@ fun TripScreen(viewModel: AppViewModel) {
                     Text("Trip running — ${(trip.progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
                     LinearProgressIndicator(progress = { trip.progress }, modifier = Modifier.fillMaxWidth())
                     Text("${trip.start} → ${trip.end}", style = MaterialTheme.typography.bodySmall)
-                    Row(Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { if (trip.pausedAtMs == null) viewModel.pauseTrip() else viewModel.resumeTrip() }) {
                             Text(if (trip.pausedAtMs == null) "Pause" else "Resume")
                         }
