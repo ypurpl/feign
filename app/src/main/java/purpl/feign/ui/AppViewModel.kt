@@ -182,8 +182,8 @@ class AppViewModel @Inject constructor(
     /** Runs a backup immediately and reports the result. */
     fun backupNow() {
         viewModelScope.launch {
-            val ok = backupManager.backupNow()
-            backupMessage.value = if (ok) "Backed up." else "Backup failed — choose a folder first."
+            val err = backupManager.backupNow()
+            backupMessage.value = err ?: "Backed up."
         }
     }
     fun clearBackupMessage() { backupMessage.value = null }

@@ -25,8 +25,10 @@ class BackupManager @Inject constructor(
     private val settings: SettingsRepository,
 ) {
     /** @return true on success. false when no folder is set or the write fails. */
-    suspend fun backupNow(): Boolean {
-        val treeUri = settings.settings.first().backupFolderUri?.let(Uri::parse) ?: return false
+    /** @return null on success, otherwise an explanatory error message. */
+    suspend fun backupNow(): String? {
+        val treeUri = settings.settings.first().backupFolderUri?.let(Uri::parse)
+            ?: return "Choose a backup folder first."
         val json = bookmarks.toJson(bookmarks.getAll())
 
         val created = runCatching {
@@ -36,16 +38,16 @@ class BackupManager @Inject constructor(
                 "application/json",
                 "feign-backup-${STAMP.format(Date())}.json",
             )
-        }.getOrNull() ?: return false
+        }.getOrNull() ?: return "Couldn't create the backup file — re-pick the folder."
 
         val written = runCatching {
             context.contentResolver.openOutputStream(created)?.use { it.write(json.toByteArray()) }
         }.isSuccess
-        if (!written) return false
+        if (!written) return "Couldn't write the backup — the folder's access may have been revoked."
 
         prune(treeUri, keep = 10)
         settings.setLastBackupAt(System.currentTimeMillis())
-        return true
+        return null
     }
 
     private fun prune(treeUri: Uri, keep: Int) {

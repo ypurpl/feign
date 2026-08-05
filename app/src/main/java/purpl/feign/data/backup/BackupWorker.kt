@@ -17,5 +17,5 @@ class BackupWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result =
-        if (backupManager.backupNow()) Result.success() else Result.retry()
+        if (backupManager.backupNow() == null) Result.success() else Result.retry()
 }

@@ -1,6 +1,7 @@
 package purpl.feign.ui.settings
 
 import android.net.Uri
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -50,13 +51,14 @@ fun SettingsScreen(viewModel: AppViewModel) {
     val context = LocalContext.current
     LaunchedEffect(backupMsg) { if (backupMsg != null) { delay(2500); viewModel.clearBackupMessage() } }
 
-    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        runCatching {
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        val persisted = runCatching {
             context.contentResolver.takePersistableUriPermission(
-                uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
-        }
+        }.isSuccess
+        if (!persisted) viewModel.backupMessage.value = "Folder selected, but persistent access wasn't granted."
         viewModel.setBackupFolderUri(uri.toString())
     }
 
@@ -88,7 +90,15 @@ fun SettingsScreen(viewModel: AppViewModel) {
         SectionTitle("Backup")
         BackupIntervalPicker(settings.backupIntervalDays) { viewModel.setBackupIntervalDays(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                )
+                folderLauncher.launch(intent)
+            }, modifier = Modifier.weight(1f)) {
                 Text("Folder")
             }
             Button(onClick = { viewModel.backupNow() }, enabled = settings.backupFolderUri != null, modifier = Modifier.weight(1f)) {
