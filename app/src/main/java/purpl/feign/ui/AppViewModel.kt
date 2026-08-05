@@ -186,6 +186,8 @@ class AppViewModel @Inject constructor(
             if (writable) {
                 settingsRepository.setBackupFolderUri(uri)
                 backupMessage.value = "Backup folder set."
+            } else if (uri.contains("%2F")) {
+                backupMessage.value = "Emulator limit: pick a top-level folder, not a sub-folder."
             } else {
                 backupMessage.value = "This folder isn't writable — pick another."
             }

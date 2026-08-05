@@ -31,6 +31,7 @@ class BackupManager @Inject constructor(
             ?: return "Choose a backup folder first."
         val json = bookmarks.toJson(bookmarks.getAll())
 
+        if (isSubFolder(treeUri)) return "Pick a top-level folder — this device can't write into sub-folders."
         val created = try {
             DocumentsContract.createDocument(
                 context.contentResolver,
@@ -55,6 +56,7 @@ class BackupManager @Inject constructor(
 
     /** @return true if a probe file can be created+deleted in the folder. */
     suspend fun checkWritable(treeUri: Uri): Boolean {
+        if (isSubFolder(treeUri)) return false
         return try {
             val probe = DocumentsContract.createDocument(
                 context.contentResolver, treeUri, "application/octet-stream",
@@ -70,6 +72,9 @@ class BackupManager @Inject constructor(
             false
         }
     }
+
+    private fun isSubFolder(treeUri: Uri): Boolean =
+        treeUri.toString().contains("%2F") || treeUri.path?.substringAfterLast('/')?.contains('/') == true
 
     private fun prune(treeUri: Uri, keep: Int) {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
