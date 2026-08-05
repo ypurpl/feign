@@ -28,6 +28,7 @@ import purpl.feign.geouri.GeoUri
 import purpl.feign.core.engine.MockEngine
 import purpl.feign.core.engine.MockUiState
 import purpl.feign.core.system.SystemSettingsLinks
+import purpl.feign.data.backup.BackupManager
 import purpl.feign.data.backup.BackupScheduler
 import javax.inject.Inject
 
@@ -38,6 +39,7 @@ class AppViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val bookmarksRepository: BookmarksRepository,
     private val backupScheduler: BackupScheduler,
+    private val backupManager: BackupManager,
 ) : ViewModel() {
 
     val engineState: StateFlow<MockUiState> = engine.state
@@ -51,6 +53,7 @@ class AppViewModel @Inject constructor(
     val lngInput = MutableStateFlow("")
     val pendingGeo = MutableStateFlow<GeoPoint?>(null)
     val geoNotice = MutableStateFlow<String?>(null)
+    val backupMessage = MutableStateFlow<String?>(null)
 
     // One-shot request events (no replay) so returning from a permission screen never
     // re-fires them: a StateFlow would re-emit its current value on every onResume.
@@ -175,7 +178,15 @@ class AppViewModel @Inject constructor(
         backupScheduler.reschedule(settingsRepository.settings)
     }
     fun setBackupFolderUri(uri: String?) = viewModelScope.launch { settingsRepository.setBackupFolderUri(uri) }
-    fun backupNow() = backupScheduler.backupNow()
+
+    /** Runs a backup immediately and reports the result. */
+    fun backupNow() {
+        viewModelScope.launch {
+            val ok = backupManager.backupNow()
+            backupMessage.value = if (ok) "Backed up." else "Backup failed — choose a folder first."
+        }
+    }
+    fun clearBackupMessage() { backupMessage.value = null }
     fun setFusedGms(v: Boolean) = viewModelScope.launch { settingsRepository.setFusedGms(v) }
 
     /** Joystick master switch: default off; enabling requires overlay permission. */

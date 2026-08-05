@@ -24,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.net.Uri
+import android.provider.DocumentsContract
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.ui.AppViewModel
@@ -43,7 +47,9 @@ import java.util.Date
 @Composable
 fun SettingsScreen(viewModel: AppViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val backupMsg by viewModel.backupMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LaunchedEffect(backupMsg) { if (backupMsg != null) { delay(2500); viewModel.clearBackupMessage() } }
 
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -90,9 +96,15 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 Text("Backup now")
             }
         }
+        settings.backupFolderUri?.let { Text("Folder: ${compactPath(it)}", style = MaterialTheme.typography.bodySmall) }
+        backupMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         Text(lastBackup(settings.lastBackupAtMs), style = MaterialTheme.typography.bodySmall)
     }
 }
+
+private fun compactPath(uri: String): String = runCatching {
+    DocumentsContract.getTreeDocumentId(Uri.parse(uri)).replace("%3A", "/").replace("%2F", "/")
+}.getOrDefault(uri)
 
 private fun lastBackup(ms: Long): String =
     if (ms <= 0L) "No backup yet"
