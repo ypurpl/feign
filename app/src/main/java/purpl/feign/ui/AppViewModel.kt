@@ -8,9 +8,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -48,8 +51,13 @@ class AppViewModel @Inject constructor(
     val lngInput = MutableStateFlow("")
     val pendingGeo = MutableStateFlow<GeoPoint?>(null)
     val geoNotice = MutableStateFlow<String?>(null)
-    val overlayRequestToken = MutableStateFlow(0L)
-    val notifRequestToken = MutableStateFlow(0L)
+
+    // One-shot request events (no replay) so returning from a permission screen never
+    // re-fires them: a StateFlow would re-emit its current value on every onResume.
+    private val _overlayRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val overlayRequest: SharedFlow<Unit> = _overlayRequest.asSharedFlow()
+    private val _notifRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val notifRequest: SharedFlow<Unit> = _notifRequest.asSharedFlow()
 
     private var pendingAction: (() -> Unit)? = null
 
@@ -114,7 +122,7 @@ class AppViewModel @Inject constructor(
             action()
         } else {
             pendingAction = action
-            notifRequestToken.update { it + 1 }
+            _notifRequest.tryEmit(Unit)
         }
     }
 
@@ -172,7 +180,7 @@ class AppViewModel @Inject constructor(
     /** Joystick master switch: default off; enabling requires overlay permission. */
     fun toggleJoystick(enabled: Boolean) {
         if (enabled && !SystemSettingsLinks.canDrawOverlays(context)) {
-            overlayRequestToken.update { it + 1 }
+            _overlayRequest.tryEmit(Unit)
             return // stays off until permission granted
         }
         viewModelScope.launch { settingsRepository.setJoystickEnabled(enabled) }

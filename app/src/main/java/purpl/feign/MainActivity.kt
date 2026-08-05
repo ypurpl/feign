@@ -42,13 +42,13 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch {
-                    viewModel.overlayRequestToken.collect { token ->
-                        if (token > 0L) overlayPermissionLauncher.launch(SystemSettingsLinks.overlayPermissionIntent(this@MainActivity))
+                    viewModel.overlayRequest.collect {
+                        overlayPermissionLauncher.launch(SystemSettingsLinks.overlayPermissionIntent(this@MainActivity))
                     }
                 }
                 launch {
-                    viewModel.notifRequestToken.collect { token ->
-                        if (token > 0L) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    viewModel.notifRequest.collect {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
             }
