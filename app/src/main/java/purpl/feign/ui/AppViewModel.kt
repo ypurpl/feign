@@ -179,6 +179,19 @@ class AppViewModel @Inject constructor(
     }
     fun setBackupFolderUri(uri: String?) = viewModelScope.launch { settingsRepository.setBackupFolderUri(uri) }
 
+    /** Validates the chosen folder can be written before persisting it. */
+    fun setBackupFolderWithProbe(uri: String) {
+        viewModelScope.launch {
+            val writable = backupManager.checkWritable(android.net.Uri.parse(uri))
+            if (writable) {
+                settingsRepository.setBackupFolderUri(uri)
+                backupMessage.value = "Backup folder set."
+            } else {
+                backupMessage.value = "This folder isn't writable — pick another."
+            }
+        }
+    }
+
     /** Runs a backup immediately and reports the result. */
     fun backupNow() {
         viewModelScope.launch {

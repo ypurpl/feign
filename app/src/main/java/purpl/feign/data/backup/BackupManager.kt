@@ -31,14 +31,17 @@ class BackupManager @Inject constructor(
             ?: return "Choose a backup folder first."
         val json = bookmarks.toJson(bookmarks.getAll())
 
-        val created = runCatching {
+        val created = try {
             DocumentsContract.createDocument(
                 context.contentResolver,
                 treeUri,
                 "application/json",
                 "feign-backup-${STAMP.format(Date())}.json",
             )
-        }.getOrNull() ?: return "Couldn't create the backup file — re-pick the folder."
+        } catch (e: Exception) {
+            android.util.Log.e("BackupManager", "createDocument failed", e)
+            return "Couldn't create backup file: ${e.message ?: e.javaClass.simpleName}"
+        } ?: return "Couldn't create backup file — folder may not allow writing."
 
         val written = runCatching {
             context.contentResolver.openOutputStream(created)?.use { it.write(json.toByteArray()) }
@@ -48,6 +51,18 @@ class BackupManager @Inject constructor(
         prune(treeUri, keep = 10)
         settings.setLastBackupAt(System.currentTimeMillis())
         return null
+    }
+
+    /** @return true if a probe file can be created+deleted in the folder. */
+    suspend fun checkWritable(treeUri: Uri): Boolean {
+        return runCatching {
+            val probe = DocumentsContract.createDocument(
+                context.contentResolver, treeUri, "application/octet-stream",
+                "feign-probe-${System.currentTimeMillis()}",
+            ) ?: return false
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, probe) }
+            true
+        }.getOrDefault(false)
     }
 
     private fun prune(treeUri: Uri, keep: Int) {

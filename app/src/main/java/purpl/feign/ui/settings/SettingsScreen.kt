@@ -58,8 +58,11 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
         }.isSuccess
-        if (!persisted) viewModel.backupMessage.value = "Folder selected, but persistent access wasn't granted."
-        viewModel.setBackupFolderUri(uri.toString())
+        if (!persisted) {
+            viewModel.backupMessage.value = "Folder selected, but persistent access wasn't granted."
+            return@rememberLauncherForActivityResult
+        }
+        viewModel.setBackupFolderWithProbe(uri.toString())
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
