@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.abs
 import purpl.feign.core.engine.MockMode
 import purpl.feign.core.system.SystemSettingsLinks
 import purpl.feign.data.bookmarks.Bookmark
@@ -55,6 +56,12 @@ fun HomeScreen(viewModel: AppViewModel) {
     var showFavs by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Bookmark?>(null) }
 
+    val fixedName = run {
+        val p = state.fixed ?: state.current
+        if (p == null) null
+        else bookmarks.firstOrNull { abs(it.lat - p.lat) < 1e-6 && abs(it.lng - p.lng) < 1e-6 }?.label
+    }
+
     LaunchedEffect(Unit) {
         viewModel.geoNotice.collectLatest { notice ->
             if (notice != null) { pendingMessage = notice; viewModel.clearGeoNotice() }
@@ -69,7 +76,7 @@ fun HomeScreen(viewModel: AppViewModel) {
 
         pendingMessage?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
 
-        Text("Fixed position", style = MaterialTheme.typography.titleMedium)
+        Text(if (fixedName != null) "Fixed position — $fixedName" else "Fixed position", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = lat, onValueChange = { viewModel.onLatLngChanged(it, lng) },
@@ -86,18 +93,19 @@ fun HomeScreen(viewModel: AppViewModel) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { viewModel.requestNotifIfNeeded { viewModel.setFromInputsAndStart() } },
+                onClick = {
+                    if (state.mode == MockMode.IDLE) {
+                        viewModel.requestNotifIfNeeded { viewModel.setFromInputsAndStart() }
+                    } else {
+                        viewModel.stop()
+                    }
+                },
                 modifier = Modifier.weight(1f),
             ) {
-                Text(if (state.mode == MockMode.IDLE) "Start" else "Apply position")
+                Text(if (state.mode == MockMode.IDLE) "Start" else "Stop")
             }
             OutlinedButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
                 Text("Open in maps")
-            }
-        }
-        if (state.mode != MockMode.IDLE) {
-            Button(onClick = { viewModel.stop() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Stop spoofing")
             }
         }
 

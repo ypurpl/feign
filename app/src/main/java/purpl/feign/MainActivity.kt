@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 launch {
                     viewModel.overlayRequestToken.collect { token ->
-                        if (token > 0L) SystemSettingsLinks.requestOverlayPermission(this@MainActivity)
+                        if (token > 0L) overlayPermissionLauncher.launch(SystemSettingsLinks.overlayPermissionIntent(this@MainActivity))
                     }
                 }
                 launch {

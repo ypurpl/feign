@@ -29,12 +29,13 @@ object SystemSettingsLinks {
     /** Request/check "Display over other apps" for the joystick overlay. */
     fun canDrawOverlays(context: Context): Boolean = Settings.canDrawOverlays(context)
 
+    /** Intent for the "Display over other apps" settings screen (for result). */
+    fun overlayPermissionIntent(context: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+
     fun requestOverlayPermission(context: Context) {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${context.packageName}")
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+        overlayPermissionIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .let { runCatching { context.startActivity(it) } }
     }
 
     /** Open the coords in the user's preferred maps app via a geo: intent. */
