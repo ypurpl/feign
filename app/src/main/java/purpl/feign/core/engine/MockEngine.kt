@@ -35,7 +35,7 @@ data class TripInfo(
 ) {
     val elapsedMs: Long get() = accumulatedMs + (if (pausedAtMs == null) System.currentTimeMillis() - startedAtMs else 0)
     val progress: Float
-        get() = if (durationSec <= 0) 0f
+        get() =  if (durationSec <= 0) 0f
         else (elapsedMs.toFloat() / (durationSec * 1000L).toFloat()).coerceIn(0f, 1f)
     val finished: Boolean get() = elapsedMs >= durationSec * 1000L
 }

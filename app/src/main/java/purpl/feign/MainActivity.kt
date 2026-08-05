@@ -17,7 +17,9 @@ import purpl.feign.ui.AppViewModel
 import purpl.feign.ui.theme.FeignTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
