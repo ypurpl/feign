@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- No INTERNET permission, by design: Feign is fully offline. -->
+
+    <!-- Foreground-service notification (Android 13+) + joystick overlay special access. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application
+        android:name=".FeignApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Feign">
+
+        <!-- Single main activity; singleTask so geo intents land in the running app. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- geo: intents (modeled on FakeTraveler's well-implemented handling). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <data android:scheme="geo" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Quick Settings tiles (two). -->
+        <service
+            android:name=".qstile.FeignLocationTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_location"
+            android:label="@string/tile_location_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".qstile.FeignTripTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_trip"
+            android:label="@string/tile_trip_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Dialog activities shown by the tiles (hold = menu).
+             These handle ACTION_QS_TILE_PREFERENCES (SystemUI long-press) and are
+             launched via startActivityAndCollapse on the trip tile tap. -->
+        <activity
+            android:name=".ui.qsdialog.FavouritesTileActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Feign.Dialog">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".ui.qsdialog.TripDialogActivity"
+            android:exported="true"
+            android:label="@string/tile_trip_label"
+            android:theme="@style/Theme.Feign.Dialog">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
+        <!-- Mock foreground service. specialUse type needs no location runtime permission
+             (mocking is developer-gated, as required for a no-INTERNET, no-location app). -->
+        <service
+            android:name=".core.service.MockForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="mocks the device GPS/network location for testing via the developer mock-location setting" />
+        </service>
+
+        <!-- Homescreen widget (Glance). -->
+        <receiver
+            android:name=".widget.FeignWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/feign_widget_info" />
+        </receiver>
+
+        <!-- Explicit-component broadcast receiver used by Glance widget actions. -->
+        <receiver
+            android:name=".widget.FeignWidgetActionReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

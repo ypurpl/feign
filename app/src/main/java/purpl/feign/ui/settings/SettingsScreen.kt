@@ -1,0 +1,163 @@
+package purpl.feign.ui.settings
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import purpl.feign.data.settings.ThemeMode
+import purpl.feign.ui.AppViewModel
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsScreen(viewModel: AppViewModel) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+        viewModel.setBackupFolderUri(uri.toString())
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
+
+        SectionTitle("Appearance")
+        ThemePicker(settings.themeMode, viewModel::setThemeMode)
+
+        HorizontalDivider()
+        SectionTitle("Mocking")
+        SettingSwitch("GPS provider", settings.gpsProvider) { v -> viewModel.setProviders(v, settings.networkProvider) }
+        SettingSwitch("Network provider", settings.networkProvider) { v -> viewModel.setProviders(settings.gpsProvider, v) }
+        SettingSwitch("Fused/GMS (experimental)", settings.fusedGmsEnabled, hint = "Requires Play services; not reliable on all ROMs") { viewModel.setFusedGms(it) }
+
+        HorizontalDivider()
+        SectionTitle("Behaviour")
+        SliderSetting("Update frequency", valueMs = settings.updateFrequencyMs, range = 200.0..10000.0,
+            onValue = { viewModel.setUpdateFrequency(it) }, fmt = { (it).toString() + " ms" })
+        SliderSetting("Joystick step (~metres)", valueDeg = settings.joystickStepDegrees, range = 0.00005..0.01,
+            onValue = { viewModel.setJoystickStep(it) }, fmt = { (it * 111_000.0).roundToInt().toString() + " m" })
+        SettingSwitch("Continue at destination after trip", settings.continueAfterTrip) { viewModel.setContinueAfterTrip(it) }
+
+        HorizontalDivider()
+        SectionTitle("Joystick overlay")
+        SettingSwitch("Show over other apps while mocking", settings.joystickEnabled, hint = "Defaults off; enabling requests Display-over-other-apps") { viewModel.toggleJoystick(it) }
+        SettingSwitch("Auto-show when mocking starts", settings.autoShowJoystick, hint = "Only if already enabled + granted") { viewModel.setAutoShowJoystick(it) }
+
+        HorizontalDivider()
+        SectionTitle("Bookmark backup")
+        BackupIntervalPicker(settings.backupIntervalDays) { viewModel.setBackupIntervalDays(it) }
+        OutlinedButton(onClick = { folderLauncher.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (settings.backupFolderUri != null) "Change backup folder" else "Choose backup folder")
+        }
+        settings.backupFolderUri?.let { Text("Backups go to: $it", style = MaterialTheme.typography.bodySmall) }
+        Text("Backs up bookmarks as JSON, fully offline.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(label)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun SliderSetting(
+    label: String,
+    valueMs: Long? = null,
+    valueDeg: Double? = null,
+    range: ClosedFloatingPointRange<Double>,
+    onValue: (Double) -> Unit,
+    fmt: (Double) -> String,
+) {
+    val v = valueMs?.toDouble() ?: valueDeg ?: 0.0
+    Column {
+        Row {
+            Text(label, Modifier.weight(1f))
+            Text(fmt(v))
+        }
+        Slider(value = v.toFloat(), onValueChange = { onValue(it.toDouble()) }, valueRange = range.first.toFloat()..range.last.toFloat())
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = current.name, onValueChange = {}, readOnly = true,
+            label = { Text("Theme") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor().fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ThemeMode.entries.forEach { mode ->
+                DropdownMenuItem(text = { Text(mode.name) }, onClick = { onSelect(mode); expanded = false })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BackupIntervalPicker(currentDays: Int, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf("Off" to 0, "Daily" to 1, "Every 3 days" to 3, "Weekly" to 7, "Monthly" to 30)
+    val label = options.firstOrNull { it.second == currentDays }?.first ?: "Every $currentDays days"
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = label, onValueChange = {}, readOnly = true,
+            label = { Text("Auto-backup") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor().fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (text, days) ->
+                DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(days); expanded = false })
+            }
+        }
+    }
+}

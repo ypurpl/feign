@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Location pin (map-marker) foreground. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,22 C41,22 31,32 31,45 C31,61 54,86 54,86 C54,86 77,61 77,45 C77,32 67,22 54,22 Z" />
+    <path
+        android:fillColor="#FF1D6EE9"
+        android:pathData="M54,36 a9,9 0 1,0 0.002,0 Z" />
+</vector>

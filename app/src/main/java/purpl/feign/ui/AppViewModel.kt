@@ -1,0 +1,143 @@
+package purpl.feign.ui
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import purpl.feign.data.bookmarks.Bookmark
+import purpl.feign.data.bookmarks.BookmarksRepository
+import purpl.feign.data.model.GeoPoint
+import purpl.feign.data.settings.AppSettings
+import purpl.feign.data.settings.SettingsRepository
+import purpl.feign.data.settings.ThemeMode
+import purpl.feign.geouri.GeoUri
+import purpl.feign.core.engine.MockEngine
+import purpl.feign.core.engine.MockUiState
+import purpl.feign.core.system.SystemSettingsLinks
+import purpl.feign.data.backup.BackupScheduler
+import javax.inject.Inject
+
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    val engine: MockEngine,
+    private val settingsRepository: SettingsRepository,
+    private val bookmarksRepository: BookmarksRepository,
+    backupScheduler: BackupScheduler,
+) : ViewModel() {
+
+    val engineState: StateFlow<MockUiState> = engine.state
+    val settings: StateFlow<AppSettings> = settingsRepository.settings
+    val bookmarks: StateFlow<List<Bookmark>> =
+        bookmarksRepository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Home coordinate input + geo-intent prefill.
+    val latInput = MutableStateFlow("")
+    val lngInput = MutableStateFlow("")
+    val pendingGeo = MutableStateFlow<GeoPoint?>(null)
+    val geoNotice = MutableStateFlow<String?>(null)
+    val overlayRequestToken = MutableStateFlow(0L)
+
+    init {
+        viewModelScope.launch {
+            backupScheduler.ensureScheduled(settingsRepository.settings)
+        }
+    }
+
+    // ---- Location ----
+    fun onGeoIntent(data: String?) {
+        val uri = GeoUri.parse(data ?: return)
+        if (uri != null) {
+            pendingGeo.value = GeoPoint(uri.lat, uri.lng)
+            geoNotice.value = "Linked geo: ${uri.lat},${uri.lng}"
+            applyInputs(uri.lat, uri.lng)
+        } else if (data?.startsWith("geo:", ignoreCase = true) == true) {
+            geoNotice.value = "Address search is unavailable offline."
+        }
+    }
+
+    fun clearGeoNotice() { geoNotice.value = null }
+
+    fun canDrawOverlays(): Boolean = SystemSettingsLinks.canDrawOverlays(context)
+
+    fun applyInputs(lat: Double, lng: Double) {
+        latInput.value = lat.toString()
+        lngInput.value = lng.toString()
+    }
+
+    fun onLatLngChanged(lat: String, lng: String) {
+        latInput.value = lat
+        lngInput.value = lng
+    }
+
+    fun setFromInputsAndStart() {
+        val lat = latInput.value.toDoubleOrNull() ?: return
+        val lng = lngInput.value.toDoubleOrNull() ?: return
+        if (lat in -90.0..90.0 && lng in -180.0..180.0) startFixed(GeoPoint(lat, lng))
+    }
+
+    fun clearPendingGeo() { pendingGeo.value = null }
+
+    fun startFixed(point: GeoPoint) {
+        latInput.value = point.lat.toString()
+        lngInput.value = point.lng.toString()
+        engine.startFixed(point)
+    }
+
+    fun stop() = engine.stop()
+    fun openInMaps(point: GeoPoint?) = point?.let { SystemSettingsLinks.openInMaps(context, it) }
+    fun openInMapsWithZoom(point: GeoPoint?, zoom: Double?) = point?.let { SystemSettingsLinks.openInMaps(context, it, zoom) }
+
+    // ---- Trip ----
+    fun startTrip(start: GeoPoint, end: GeoPoint, durationSec: Int) = engine.startTrip(start, end, durationSec)
+    fun pauseTrip() = engine.pauseTrip()
+    fun resumeTrip() = engine.resumeTrip()
+    fun stopTrip() = engine.stopTrip()
+
+    // ---- Bookmarks ----
+    fun addBookmark(label: String, point: GeoPoint) {
+        viewModelScope.launch { bookmarksRepository.upsert(Bookmark(label = label, lat = point.lat, lng = point.lng)) }
+    }
+    fun startFixedFromBookmark(b: Bookmark) = startFixed(GeoPoint(b.lat, b.lng))
+    fun deleteBookmark(b: Bookmark) = viewModelScope.launch { bookmarksRepository.delete(b) }
+    suspend fun importJson(json: String): Int = bookmarksRepository.importJson(json)
+    fun exportJson(): String {
+        val list = bookmarks.value
+        return bookmarksRepository.toJson(list)
+    }
+
+    // ---- Settings ----
+    fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    fun setProviders(gps: Boolean, network: Boolean) = viewModelScope.launch { settingsRepository.setProviders(gps, network) }
+    fun setUpdateFrequency(ms: Long) = viewModelScope.launch { settingsRepository.setUpdateFrequency(ms) }
+    fun setSessionDuration(sec: Long) = viewModelScope.launch { settingsRepository.setSessionDuration(sec) }
+    fun setJoystickStep(d: Double) = viewModelScope.launch { settingsRepository.setJoystickStep(d) }
+    fun setContinueAfterTrip(v: Boolean) = viewModelScope.launch { settingsRepository.setContinueAfterTrip(v) }
+    fun setAutoShowJoystick(v: Boolean) = viewModelScope.launch { settingsRepository.setAutoShowJoystick(v) }
+    fun setBackupIntervalDays(days: Int) = viewModelScope.launch {
+        settingsRepository.setBackupIntervalDays(days)
+        backupScheduler.reschedule(settingsRepository.settings)
+    }
+    fun setBackupFolderUri(uri: String?) = viewModelScope.launch { settingsRepository.setBackupFolderUri(uri) }
+    fun setFusedGms(v: Boolean) = viewModelScope.launch { settingsRepository.setFusedGms(v) }
+
+    /** Joystick master switch: default off; enabling requires overlay permission. */
+    fun toggleJoystick(enabled: Boolean) {
+        if (enabled && !SystemSettingsLinks.canDrawOverlays(context)) {
+            overlayRequestToken.update { it + 1 }
+            return // stays off until permission granted
+        }
+        viewModelScope.launch { settingsRepository.setJoystickEnabled(enabled) }
+    }
+    fun overlayPermissionGranted() {
+        viewModelScope.launch { settingsRepository.setJoystickEnabled(true) }
+    }
+}

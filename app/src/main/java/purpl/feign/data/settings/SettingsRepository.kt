@@ -1,0 +1,92 @@
+package purpl.feign.data.settings
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.dataStore by preferencesDataStore(name = "feign_settings")
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** User-tunable behavior, persisted via DataStore Preferences. */
+data class AppSettings(
+    val updateFrequencyMs: Long = 1_000L,
+    val sessionDurationSec: Long = 0L, // 0 = indefinite
+    val joystickStepDegrees: Double = 0.0005, // ~50 m
+    val continueAfterTrip: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val gpsProvider: Boolean = true,
+    val networkProvider: Boolean = true,
+    // Single-APK gated fused/GMS mock (off by default).
+    val fusedGmsEnabled: Boolean = false,
+    // Joystick overlay — defaults OFF; enabling requests SYSTEM_ALERT_WINDOW.
+    val joystickEnabled: Boolean = false,
+    val autoShowJoystick: Boolean = false,
+    // Auto-backup of bookmarks (0 = disabled).
+    val backupIntervalDays: Int = 0,
+    val backupFolderUri: String? = null,
+)
+
+@Singleton
+class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
+
+    private object Keys {
+        val UPDATE_FREQ = longPreferencesKey("update_frequency_ms")
+        val SESSION_DURATION = longPreferencesKey("session_duration_sec")
+        val JOYSTICK_STEP = stringPreferencesKey("joystick_step_degrees")
+        val CONTINUE_AFTER_TRIP = booleanPreferencesKey("continue_after_trip")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val GPS = booleanPreferencesKey("gps_provider")
+        val NETWORK = booleanPreferencesKey("network_provider")
+        val FUSED_GMS = booleanPreferencesKey("fused_gms")
+        val JOYSTICK_ENABLED = booleanPreferencesKey("joystick_enabled")
+        val AUTO_SHOW_JOYSTICK = booleanPreferencesKey("auto_show_joystick")
+        val BACKUP_INTERVAL_DAYS = intPreferencesKey("backup_interval_days")
+        val BACKUP_FOLDER_URI = stringPreferencesKey("backup_folder_uri")
+    }
+
+    val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
+        AppSettings(
+            updateFrequencyMs = p[Keys.UPDATE_FREQ] ?: 1_000L,
+            sessionDurationSec = p[Keys.SESSION_DURATION] ?: 0L,
+            joystickStepDegrees = p[Keys.JOYSTICK_STEP]?.toDoubleOrNull() ?: 0.0005,
+            continueAfterTrip = p[Keys.CONTINUE_AFTER_TRIP] ?: true,
+            themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "SYSTEM") }
+                .getOrDefault(ThemeMode.SYSTEM),
+            gpsProvider = p[Keys.GPS] ?: true,
+            networkProvider = p[Keys.NETWORK] ?: true,
+            fusedGmsEnabled = p[Keys.FUSED_GMS] ?: false,
+            joystickEnabled = p[Keys.JOYSTICK_ENABLED] ?: false,
+            autoShowJoystick = p[Keys.AUTO_SHOW_JOYSTICK] ?: false,
+            backupIntervalDays = p[Keys.BACKUP_INTERVAL_DAYS] ?: 0,
+            backupFolderUri = p[Keys.BACKUP_FOLDER_URI],
+        )
+    }
+
+    suspend fun setUpdateFrequency(ms: Long) = edit { it[Keys.UPDATE_FREQ] = ms }
+    suspend fun setSessionDuration(sec: Long) = edit { it[Keys.SESSION_DURATION] = sec }
+    suspend fun setJoystickStep(degrees: Double) = edit { it[Keys.JOYSTICK_STEP] = degrees.toString() }
+    suspend fun setContinueAfterTrip(value: Boolean) = edit { it[Keys.CONTINUE_AFTER_TRIP] = value }
+    suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }
+    suspend fun setProviders(gps: Boolean, network: Boolean) = edit { it[Keys.GPS] = gps; it[Keys.NETWORK] = network }
+    suspend fun setFusedGms(enabled: Boolean) = edit { it[Keys.FUSED_GMS] = enabled }
+    suspend fun setJoystickEnabled(enabled: Boolean) = edit { it[Keys.JOYSTICK_ENABLED] = enabled }
+    suspend fun setAutoShowJoystick(enabled: Boolean) = edit { it[Keys.AUTO_SHOW_JOYSTICK] = enabled }
+    suspend fun setBackupIntervalDays(days: Int) = edit { it[Keys.BACKUP_INTERVAL_DAYS] = days }
+    suspend fun setBackupFolderUri(uri: String?) = edit {
+        if (uri == null) it.remove(Keys.BACKUP_FOLDER_URI) else it[Keys.BACKUP_FOLDER_URI] = uri
+    }
+
+    private suspend fun edit(block: androidx.datastore.preferences.core.MutablePreferences.() -> Unit) {
+        context.dataStore.edit { prefs -> block(prefs) }
+    }
+}

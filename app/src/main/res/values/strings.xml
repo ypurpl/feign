@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Feign</string>
+    <string name="app_tagline">Mock your location for testing</string>
+
+    <string name="tile_location_label">Mock location</string>
+    <string name="tile_location_on">Mocking on</string>
+    <string name="tile_location_off">Mocking off</string>
+    <string name="tile_trip_label">Mock trip</string>
+    <string name="tile_trip_idle">No trip</string>
+    <string name="tile_trip_running">Trip running</string>
+
+    <string name="widget_description">Start/stop location mocking and launch favourites</string>
+</resources>

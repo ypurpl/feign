@@ -1,0 +1,13 @@
+<resources>
+    <!-- Base theme for the Compose single activity. Pure platform theme (no AppCompat/MDC);
+         edge-to-edge is enabled from MainActivity via enableEdgeToEdge(). -->
+    <style name="Theme.Feign" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+
+    <!-- Dialog window used by the Quick-Settings "menu" activities (hold a tile). -->
+    <style name="Theme.Feign.Dialog" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+    </style>
+</resources>
