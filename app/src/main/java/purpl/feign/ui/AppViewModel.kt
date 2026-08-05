@@ -107,6 +107,12 @@ class AppViewModel @Inject constructor(
     fun addBookmark(label: String, point: GeoPoint) {
         viewModelScope.launch { bookmarksRepository.upsert(Bookmark(label = label, lat = point.lat, lng = point.lng)) }
     }
+    fun addCurrentToFavourites() {
+        val p = engine.state.value.fixed ?: engine.state.value.current ?: return
+        viewModelScope.launch {
+            bookmarksRepository.upsert(Bookmark(label = "Current position", lat = p.lat, lng = p.lng))
+        }
+    }
     fun startFixedFromBookmark(b: Bookmark) = startFixed(GeoPoint(b.lat, b.lng))
     fun deleteBookmark(b: Bookmark) = viewModelScope.launch { bookmarksRepository.delete(b) }
     suspend fun importJson(json: String): Int = bookmarksRepository.importJson(json)

@@ -3,26 +3,26 @@ package purpl.feign.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,22 +38,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import purpl.feign.core.engine.MockMode
 import purpl.feign.core.system.SystemSettingsLinks
+import purpl.feign.data.bookmarks.Bookmark
+import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
 
 @Composable
 fun HomeScreen(viewModel: AppViewModel) {
     val state by viewModel.engineState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val lat by viewModel.latInput.collectAsStateWithLifecycle()
     val lng by viewModel.lngInput.collectAsStateWithLifecycle()
     var pendingMessage by remember { mutableStateOf<String?>(null) }
+    var showFavs by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.geoNotice.collectLatest { notice ->
-            if (notice != null) {
-                pendingMessage = notice
-                viewModel.clearGeoNotice()
-            }
+            if (notice != null) { pendingMessage = notice; viewModel.clearGeoNotice() }
         }
     }
 
@@ -82,7 +83,7 @@ fun HomeScreen(viewModel: AppViewModel) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { viewModel.setFromInputsAndStart() }, modifier = Modifier.weight(1f)) {
-                Text(if (state.mode == MockMode.IDLE) "Set & start" else "Apply position")
+                Text(if (state.mode == MockMode.IDLE) "Start" else "Apply position")
             }
             OutlinedButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
                 Text("Open in maps")
@@ -96,11 +97,23 @@ fun HomeScreen(viewModel: AppViewModel) {
             canDraw = viewModel.canDrawOverlays(),
             onToggle = { viewModel.toggleJoystick(it) },
         )
+
+        HorizontalDivider()
+
+        FavouritesSection(
+            bookmarks = bookmarks,
+            expanded = showFavs,
+            canAddCurrent = state.current != null || state.fixed != null,
+            onToggleExpanded = { showFavs = !showFavs },
+            onAddCurrent = { viewModel.addCurrentToFavourites() },
+            onStart = { viewModel.startFixedFromBookmark(it) },
+            onDelete = { viewModel.deleteBookmark(it) },
+        )
     }
 }
 
 @Composable
-private fun StatusCard(active: Boolean, current: purpl.feign.data.model.GeoPoint?, error: String?) {
+private fun StatusCard(active: Boolean, current: GeoPoint?, error: String?) {
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
         containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
     )) {
@@ -125,5 +138,47 @@ private fun JoystickRow(enabled: Boolean, canDraw: Boolean, onToggle: (Boolean) 
             )
         }
         Switch(checked = enabled, onCheckedChange = onToggle)
+    }
+}
+
+@Composable
+private fun FavouritesSection(
+    bookmarks: List<Bookmark>,
+    expanded: Boolean,
+    canAddCurrent: Boolean,
+    onToggleExpanded: () -> Unit,
+    onAddCurrent: () -> Unit,
+    onStart: (Bookmark) -> Unit,
+    onDelete: (Bookmark) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Favourites (${bookmarks.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = onAddCurrent, enabled = canAddCurrent) {
+                    Text("+ Add current")
+                }
+            }
+            if (bookmarks.isEmpty()) {
+                Text("No favourites yet.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                TextButton(onClick = onToggleExpanded, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (expanded) "Hide favourites" else "Show favourites")
+                }
+                if (expanded) {
+                    bookmarks.forEach { b ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            TextButton(onClick = { onStart(b) }, modifier = Modifier.weight(1f)) {
+                                Column(horizontalAlignment = Alignment.Start) {
+                                    Text(b.label)
+                                    Text("${b.lat}, ${b.lng}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            IconButton(onClick = { onDelete(b) }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

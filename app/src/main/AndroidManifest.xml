@@ -7,6 +7,10 @@
     <!-- Foreground-service notification (Android 13+) + joystick overlay special access. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Normal (auto-granted) permissions required to start our foreground service
+         by type at targetSdk 36. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Registers this app in Developer options → "Select mock location app".
          A development/signature permission (not runtime-granted); required for the

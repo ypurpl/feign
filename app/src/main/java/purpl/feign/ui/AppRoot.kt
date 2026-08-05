@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -20,7 +19,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import purpl.feign.ui.bookmarks.BookmarksScreen
 import purpl.feign.ui.home.HomeScreen
 import purpl.feign.ui.settings.SettingsScreen
 import purpl.feign.ui.trip.TripScreen
@@ -28,7 +26,6 @@ import purpl.feign.ui.trip.TripScreen
 private enum class Dest(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Filled.Home),
     TRIP("trip", "Trip", Icons.Filled.Route),
-    BOOKMARKS("bookmarks", "Favourites", Icons.Filled.Star),
     SETTINGS("settings", "Settings", Icons.Filled.Settings),
 }
 
@@ -65,7 +62,6 @@ fun AppRoot(viewModel: AppViewModel) {
         ) {
             composable(Dest.HOME.route) { HomeScreen(viewModel) }
             composable(Dest.TRIP.route) { TripScreen(viewModel) }
-            composable(Dest.BOOKMARKS.route) { BookmarksScreen(viewModel) }
             composable(Dest.SETTINGS.route) { SettingsScreen(viewModel) }
         }
     }
