@@ -21,3 +21,6 @@ Thumbs.db
 # Keystores (never commit signing keys)
 *.jks
 *.keystore
+
+# Kotlin Gradle plugin (compiler sessions/caches)
+.kotlin/
