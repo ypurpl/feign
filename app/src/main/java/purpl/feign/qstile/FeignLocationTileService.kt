@@ -1,5 +1,6 @@
 package purpl.feign.qstile
 
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -54,7 +55,7 @@ class FeignLocationTileService : TileService() {
             engine.startFixed(state.fixed ?: state.current!!)
         } else {
             // No position known yet → open favourites menu.
-            startActivityAndCollapse(Intent(this, FavouritesTileActivity::class.java))
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, Intent(this, FavouritesTileActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         }
     }
 

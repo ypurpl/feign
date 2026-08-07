@@ -1,5 +1,6 @@
 package purpl.feign.qstile
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
@@ -45,7 +46,7 @@ class FeignTripTileService : TileService() {
     }
 
     override fun onClick() {
-        startActivityAndCollapse(Intent(this, TripDialogActivity::class.java))
+        startActivityAndCollapse(PendingIntent.getActivity(this, 0, Intent(this, TripDialogActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
     }
 
     private fun updateTile(running: Boolean, progress: Float) {
