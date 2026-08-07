@@ -95,10 +95,10 @@ fun TripScreen(viewModel: AppViewModel) {
         }
 
         Text("Start point", style = MaterialTheme.typography.titleMedium)
-        PointPicker(startChoice, bookmarks.map { it.label }, hasCurrent = current != null) { startChoice = it }
+        PointPicker(startChoice, bookmarks.map { it.label }) { startChoice = it }
         if (startChoice == "custom") LatLonField(startCustom, { startCustom = it; viewModel.persistTripStart(it) }, label = "Start (LAT, LON)", modifier = Modifier.fillMaxWidth())
         Text("End point", style = MaterialTheme.typography.titleMedium)
-        PointPicker(endChoice, bookmarks.map { it.label }, hasCurrent = current != null) { endChoice = it }
+        PointPicker(endChoice, bookmarks.map { it.label }) { endChoice = it }
         if (endChoice == "custom") LatLonField(endCustom, { endCustom = it; viewModel.persistTripEnd(it) }, label = "End (LAT, LON)", modifier = Modifier.fillMaxWidth())
 
         OutlinedTextField(
@@ -118,7 +118,7 @@ fun TripScreen(viewModel: AppViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Boolean, onSelect: (String) -> Unit) {
+private fun PointPicker(selected: String, labels: List<String>, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
@@ -130,7 +130,7 @@ private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Bool
             modifier = Modifier.menuAnchor().fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (hasCurrent) DropdownMenuItem(text = { Text("Current position") }, onClick = { onSelect("current"); expanded = false })
+            DropdownMenuItem(text = { Text("Current position") }, onClick = { onSelect("current"); expanded = false })
             DropdownMenuItem(text = { Text("Custom Lat, LON") }, onClick = { onSelect("custom"); expanded = false })
             labels.forEach { l ->
                 DropdownMenuItem(text = { Text(l) }, onClick = { onSelect(l); expanded = false })
