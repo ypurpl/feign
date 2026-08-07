@@ -20,6 +20,7 @@ import purpl.feign.core.service.MockForegroundService
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.data.settings.SettingsRepository
 import purpl.feign.di.AppScope
+import android.util.Log
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -190,7 +191,15 @@ class MockEngine @Inject constructor(
                         stop(); break
                     }
                 }
-                providers.update(next)
+                try {
+                    providers.update(next)
+                } catch (e: Exception) {
+                    // e.g. the system notification turned mock location off for our app
+                    Log.e("MockEngine", "provider update failed", e)
+                    stop()
+                    _state.update { it.copy(error = e.message ?: "Mock location disabled") }
+                    break
+                }
                 if (s.fusedActive) gmsFused.update(next)
                 _state.update { it.copy(current = next) }
                 delay(prefs.updateFrequencyMs.coerceAtLeast(100))

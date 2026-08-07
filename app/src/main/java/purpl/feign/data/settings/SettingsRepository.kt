@@ -35,6 +35,8 @@ data class AppSettings(
     val backupIntervalDays: Int = 0,
     val backupFolderUri: String? = null,
     val lastBackupAtMs: Long = 0L,
+    val lastLat: Double? = null,
+    val lastLng: Double? = null,
 )
 
 @Singleton
@@ -54,6 +56,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val BACKUP_INTERVAL_DAYS = intPreferencesKey("backup_interval_days")
         val BACKUP_FOLDER_URI = stringPreferencesKey("backup_folder_uri")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at_ms")
+        val LAST_LAT = stringPreferencesKey("last_lat")
+        val LAST_LNG = stringPreferencesKey("last_lng")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -72,6 +76,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             backupIntervalDays = p[Keys.BACKUP_INTERVAL_DAYS] ?: 0,
             backupFolderUri = p[Keys.BACKUP_FOLDER_URI],
             lastBackupAtMs = p[Keys.LAST_BACKUP_AT] ?: 0L,
+            lastLat = p[Keys.LAST_LAT]?.toDoubleOrNull(),
+            lastLng = p[Keys.LAST_LNG]?.toDoubleOrNull(),
         )
     }
 
@@ -89,6 +95,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         if (uri == null) it.remove(Keys.BACKUP_FOLDER_URI) else it[Keys.BACKUP_FOLDER_URI] = uri
     }
     suspend fun setLastBackupAt(ms: Long) = edit { it[Keys.LAST_BACKUP_AT] = ms }
+    suspend fun setLastPosition(lat: Double, lng: Double) = edit {
+        it[Keys.LAST_LAT] = lat.toString()
+        it[Keys.LAST_LNG] = lng.toString()
+    }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit { prefs -> block(prefs) }

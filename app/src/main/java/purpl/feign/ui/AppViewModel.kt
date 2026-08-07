@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.bookmarks.BookmarksRepository
@@ -66,6 +67,12 @@ class AppViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            val s = settingsRepository.settings.first()
+            val lat = s.lastLat; val lng = s.lastLng
+            if (lat != null && lng != null) {
+                latInput.value = lat.toString()
+                lngInput.value = lng.toString()
+            }
             backupScheduler.ensureScheduled(settingsRepository.settings)
         }
     }
@@ -89,11 +96,16 @@ class AppViewModel @Inject constructor(
     fun applyInputs(lat: Double, lng: Double) {
         latInput.value = lat.toString()
         lngInput.value = lng.toString()
+        viewModelScope.launch { settingsRepository.setLastPosition(lat, lng) }
     }
 
     fun onLatLngChanged(lat: String, lng: String) {
         latInput.value = lat
         lngInput.value = lng
+        val la = lat.toDoubleOrNull(); val ln = lng.toDoubleOrNull()
+        if (la != null && ln != null) {
+            viewModelScope.launch { settingsRepository.setLastPosition(la, ln) }
+        }
     }
 
     fun setFromInputsAndStart() {
@@ -110,6 +122,7 @@ class AppViewModel @Inject constructor(
     fun startFixed(point: GeoPoint) {
         latInput.value = point.lat.toString()
         lngInput.value = point.lng.toString()
+        viewModelScope.launch { settingsRepository.setLastPosition(point.lat, point.lng) }
         engine.startFixed(point)
     }
 
