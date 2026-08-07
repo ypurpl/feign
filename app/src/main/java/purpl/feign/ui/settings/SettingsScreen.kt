@@ -80,10 +80,10 @@ fun SettingsScreen(viewModel: AppViewModel) {
 
         HorizontalDivider()
         SectionTitle("Options")
-        NumericSetting("Update frequency", value = settings.updateFrequencyMs.toInt(), range = 200..10000, default = 1000, unit = " ms") {
+        NumericSetting("Update frequency", value = settings.updateFrequencyMs.toInt(), range = 100..10000, default = 1000, unit = " ms", steps = 98) {
             viewModel.setUpdateFrequency(it.toLong())
         }
-        NumericSetting("Step", value = (settings.joystickStepDegrees * 111_000.0).roundToInt(), range = 1..5000, default = 50, unit = " m") {
+        NumericSetting("Step", value = (settings.joystickStepDegrees * 111_000.0).roundToInt(), range = 10..1000, default = 50, unit = " m", steps = 98) {
             viewModel.setJoystickStep(it / 111_000.0)
         }
         SettingSwitch("Stay at end", settings.continueAfterTrip) { viewModel.setContinueAfterTrip(it) }
@@ -152,6 +152,7 @@ private fun NumericSetting(
     range: IntRange,
     default: Int,
     unit: String,
+    steps: Int,
     onValue: (Int) -> Unit,
 ) {
     var draft by remember(value) { mutableStateOf(value.toString()) }
@@ -163,7 +164,7 @@ private fun NumericSetting(
                 value = draft,
                 onValueChange = {
                     draft = it.filter { c -> c.isDigit() }
-                    draft.toIntOrNull()?.let(onValue)
+                    draft.toIntOrNull()?.coerceAtLeast(range.first)?.let(onValue)
                 },
                 label = { Text(label) },
                 suffix = { Text(unit) },
@@ -180,13 +181,11 @@ private fun NumericSetting(
             onValueChange = { sliderLocal = it.toInt().coerceIn(range) },
             onValueChangeFinished = { onValue(sliderLocal) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = stepsFor(range),
+            steps = steps,
         )
     }
 }
 
-private fun stepsFor(range: IntRange): Int =
-    ((range.last - range.first) / 20 - 1).coerceAtLeast(0).coerceAtMost(20)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
