@@ -1,94 +1,80 @@
 # Feign
 
-Privacy-first Android app that mocks your device's location for testing, using the **official
-Android Mock Location API** (no root). Built from scratch following Google's current Android
-development docs: Kotlin, Jetpack Compose, Material 3, MVVM/UDF, Hilt, Room, DataStore, Coroutines.
-
-> Design intent: `INTENT.md` (gitignored working doc) defines all goals, features and decision
-> log. This README is the practical build/setup guide.
+Privacy-first Android app that mocks your device's location for testing, using the official
+Android Mock Location API (no root required). Built from scratch with Google's current Android
+stack: Kotlin, Jetpack Compose + Material 3 Expressive, MVVM/UDF, Hilt, Room, DataStore, Glance,
+WorkManager, Coroutines.
 
 ## Highlights
 
-- **Zero network by design** — no `INTERNET` permission, no telemetry. No embedded map: an
-  **"Open in maps"** button opens the current coordinates in the user's preferred maps app via a
-  `geo:` intent.
-- **Mocks GPS + Network** providers via `LocationManager` (AOSP path), plus a **gated, experimental
-  fused/GMS path** (`FusedLocationProviderClient.setMockMode`) in the **same single APK** — no
-  second APK / no flavor / no XAPK.
-- **Fixed position**, **trip simulation** (A→B over a duration), **joystick** (in-app dock + an
-  optional floating **overlay over other apps** that's only visible while mocking).
-- **Two Quick Settings tiles**: *Mock location* (tap = start/stop, **hold = favourites menu**) and
-  *Mock trip* (tap = trip dialog). Both are the same APK's TileServices.
-- **Homescreen widget** (Jetpack Glance): responsive — compact = big start/stop; resized large =
-  big button + favourites rail.
-- **Bookmarks**: CRUD + JSON export/import + **scheduled auto-backup** (WorkManager) to a
-  user-chosen SAF folder, fully offline.
-- **`geo:` intent support** modeled on FakeTraveler's well-implemented handling (cold-start +
-  `onNewIntent`, robust parse, graceful fallback).
+- **Zero network by design** — no `INTERNET` permission, no telemetry, no analytics. There is no
+  embedded map: an **Open in maps** button opens the current coordinates in the user's preferred
+  maps app via a `geo:` intent.
+- **Mocks GPS + Network** providers via `LocationManager` (AOSP path, primary), plus a gated,
+  experimental fused/GMS path (`FusedLocationProviderClient.setMockMode`) compiled into the
+  **same single APK** — off by default, no second APK / no flavor / no XAPK.
+- **Fixed position** with persisted last input, and **trip simulation** (A→B over a duration).
+- **Joystick** in a compact d-pad shape: hold-to-move, 1 m+ step control, and an optional floating
+  overlay over other apps that only appears while mocking (requires *Display over other apps*).
+- **Two Quick Settings tiles**: *Mock location* (tap = start/stop, hold = favourites menu) and
+  *Mock trip* (tap = trip dialog).
+- **Homescreen widget** (Glance): responsive — compact = start/stop; resized large = button +
+  favourites rail.
+- **Favourites** (built into Home): quick add-current, rename, tap-to-start, and **scheduled
+  auto-backup** to a user-chosen SAF folder (WorkManager), fully offline, with "backup now" and
+  last-backup time.
+- **`geo:` intent support** modeled on FakeTraveler's robust handling (cold-start + `onNewIntent`,
+  strict parse, graceful fallback).
+- Clean, terse UI in a Material 3 Expressive style (expressive shapes + typography, dynamic color).
 
 ## Requirements
 
-- Android Studio (Meerkat 2024.3.1 or later recommended for SDK 36)
-- JDK 17+ (use Android Studio's bundled JDK — the system JDK here is 26 and may be too new for
-  the pinned Gradle/AGP)
-- Android SDK Platform 36 (Studio installs automatically from `compileSdk`)
+- Android Studio (current stable, recommends SDK 36)
+- JDK 17+ (Android Studio's bundled JDK works)
+- Android SDK Platform 36
 
 ## Build
 
-Open the project in Android Studio and sync, or from a shell with a compatible JDK:
-
 ```bash
-# first run may need: export JAVA_HOME=<jdk17+ path>
-./gradlew assembleDebug
-./gradlew test          # runs unit tests (incl. GeoUri parser)
+./gradlew assembleDebug     # debug APK
+./gradlew test              # unit tests (incl. the geo: URI parser)
 ```
 
-> The Gradle wrapper (8.14.x) is committed with the project, so `./gradlew` works without a local
-> Gradle install.
+Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
-## First-run usage
+## Usage
 
-1. Enable **Developer options** → **Select mock location app** → choose **Feign**.
-2. Open the app, enter a latitude/longitude (or receive a `geo:` link / use a favourite), tap
-   **Set & start**.
-3. Verify in any maps app ("Open in maps").
-4. Optional: add the QS tiles, add the widget, and enable the joystick overlay (requires
-   *Display over other apps*; it stays off until that permission is granted).
+1. **Developer options → Select mock location app → Feign** (required for the mock API).
+2. Enter a latitude/longitude (or receive a `geo:` link / tap a favourite) → **Start**.
+3. Verify in any maps app via **Open in maps**; stop from the button or the notification.
+4. Optional: add the two Quick Settings tiles, add the widget, enable the joystick overlay.
+
+> Feign is a development/testing tool. Mocking affects system-wide location and must be enabled
+> from Developer options; verify usage is permitted in your context.
 
 ## Project layout
 
 ```
 app/src/main/java/purpl/feign/
 ├─ core/
-│  ├─ engine/MockEngine.kt            # single engine: state, ticker, trip interpolation
-│  ├─ location/MockProviders.kt       # AOSP GPS/Network test providers
-│  ├─ location/GmsFusedMock.kt        # gated fused/GMS mock (single-APK, off by default)
-│  ├─ service/MockForegroundService.kt# FGS: keeps alive + joystick overlay
-│  └─ system/SystemSettingsLinks.kt   # deep links (mock-app, overlay, open-in-maps)
+│  ├─ engine/                  # single engine: state, ticker, trip interpolation
+│  ├─ location/                # AOSP GPS/Network providers + gated fused/GMS
+│  ├─ service/                 # foreground service: live notification + joystick overlay
+│  └─ system/                  # deep links (mock-app, overlay, open-in-maps)
 ├─ data/
-│  ├─ bookmarks/                      # Room entity/dao/db + repository + JSON io
-│  ├─ settings/SettingsRepository.kt # DataStore preferences
-│  └─ backup/                         # WorkManager scheduler + BackupWorker (SAF)
-├─ geouri/GeoUri.kt                   # geo: URI parser (tested)
-├─ overlay/JoystickOverlay.kt         # floating joystick (SYSTEM_ALERT_WINDOW)
-├─ qstile/                            # two Quick Settings TileServices
-├─ ui/                                # MainActivity, AppRoot/nav, theme, 4 screens,
-│                                     # and the two QS dialog activities
-└─ widget/                            # Glance widget + receiver + action receiver
+│  ├─ bookmarks/               # Room entity/dao + repository + JSON import/export
+│  ├─ settings/                # DataStore preferences
+│  └─ backup/                  # BackupManager + WorkManager scheduled backup (SAF)
+├─ geouri/                     # geo: URI parser (unit-tested)
+├─ overlay/                    # d-pad joystick overlay (SYSTEM_ALERT_WINDOW)
+├─ qstile/                     # two Quick Settings TileServices
+├─ ui/                         # MainActivity, nav, theme, screens, QS dialogs
+└─ widget/                     # Glance widget + receiver
 ```
 
-## Known verification notes
+## License
 
-This scaffold was authored without a local Android SDK/build, so:
-- **Glance** (widget) APIs (`SizeMode`, state via Preferences, `actionRunCallback`, click modifier)
-  are the most likely to need a small fix against the pinned `androidx.glance` version.
-- Pin modern stable versions in `gradle/libs.versions.toml` (they may need a bump; current set is a
-  coherent snapshot).
-- `foregroundServiceType="specialUse"` is used so no location runtime permission is required
-  (mocking is developer-gated). Verify on a device/Play review.
-- The joystick overlay must be tested on Android 15/16 for system-bar overlay restrictions.
+This is an independent implementation. The reference apps (FakeTraveler, Android-Mock-Location)
+were used only for behavioral inspiration; no code or assets were copied.
 
-## License / note
 
-Original reference apps (FakeTraveler, Android-Mock-Location) were used **only** for behavioral
-inspiration. No code or assets were copied. This is an independent implementation.
