@@ -13,8 +13,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -204,11 +206,13 @@ private fun FavouritesCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Favourites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { editMode = !editMode; selected.clear() }) {
-                    Text(if (editMode) "Done" else "Edit")
+                IconButton(onClick = { editMode = !editMode; selected.clear() }) {
+                    Icon(Icons.Filled.Edit, contentDescription = if (editMode) "Done" else "Edit")
                 }
-                OutlinedButton(onClick = onAddManual) { Text("Add") }
-                OutlinedButton(onClick = onAddCurrent, enabled = canAddCurrent) { Text("Add current") }
+                IconButton(onClick = onAddManual) { Icon(Icons.Filled.Add, contentDescription = "Add") }
+                IconButton(onClick = onAddCurrent, enabled = canAddCurrent) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add current")
+                }
             }
 
             if (bookmarks.isEmpty()) {
