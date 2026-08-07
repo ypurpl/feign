@@ -9,11 +9,11 @@ import purpl.feign.data.model.GeoPoint
 
 /** Parses a "LAT, LON" (or "LAT, LON") string; null when invalid or out of range. */
 fun parseLatLon(input: String): GeoPoint? {
-    // Trim whitespace, drop empty segments (spaces not required; extra commas ignored).
-    val parts = input.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-    if (parts.size < 2) return null
-    val lat = parts[0].toDoubleOrNull() ?: return null
-    val lng = parts[1].toDoubleOrNull() ?: return null
+    // Commas and/or spaces both separate the two values; extra tokens ignored.
+    val tokens = input.split(',').flatMap { it.trim().split(Regex("\\s+")) }.filter { it.isNotEmpty() }
+    if (tokens.size < 2) return null
+    val lat = tokens[0].toDoubleOrNull() ?: return null
+    val lng = tokens[1].toDoubleOrNull() ?: return null
     if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
     return GeoPoint(lat, lng)
 }

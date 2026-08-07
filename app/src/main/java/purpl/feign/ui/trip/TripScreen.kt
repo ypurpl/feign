@@ -95,10 +95,10 @@ fun TripScreen(viewModel: AppViewModel) {
         }
 
         Text("Start point", style = MaterialTheme.typography.titleMedium)
-        PointPicker(startChoice, bookmarks.map { it.label }) { startChoice = it }
+        PointPicker(startChoice, bookmarks.map { it.label }, hasCurrent = current != null) { startChoice = it }
         if (startChoice == "custom") LatLonField(startCustom, { startCustom = it; viewModel.persistTripStart(it) }, label = "Start (LAT, LON)", modifier = Modifier.fillMaxWidth())
         Text("End point", style = MaterialTheme.typography.titleMedium)
-        PointPicker(endChoice, bookmarks.map { it.label }) { endChoice = it }
+        PointPicker(endChoice, bookmarks.map { it.label }, hasCurrent = current != null) { endChoice = it }
         if (endChoice == "custom") LatLonField(endCustom, { endCustom = it; viewModel.persistTripEnd(it) }, label = "End (LAT, LON)", modifier = Modifier.fillMaxWidth())
 
         OutlinedTextField(
@@ -112,17 +112,38 @@ fun TripScreen(viewModel: AppViewModel) {
             enabled = startPoint != null && endPoint != null,
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Start trip") }
+        if (startPoint == null || endPoint == null) {
+            Text(
+                tripError(startPoint != null, endPoint != null, startChoice, endChoice, current != null),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
 
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PointPicker(selected: String, labels: List<String>, onSelect: (String) -> Unit) {
+private fun tripError(startOk: Boolean, endOk: Boolean, startChoice: String, endChoice: String, hasCurrent: Boolean): String = when {
+    !startOk && !endOk -> "Pick start and end points"
+    !startOk -> if (startChoice == "current") "No current position"
+        else if (startChoice == "custom") "Invalid start coords" else "Pick a start"
+    else -> if (endChoice == "current") "No current position"
+        else if (endChoice == "custom") "Invalid end coords" else "Pick an end"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Boolean, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = when (selected) { "current" -> "Current position"; "custom" -> "Custom Lat, LON"; else -> selected },
+            value = when (selected) {
+                "current" -> if (hasCurrent) "Current position" else "Current (unmocked) position"
+                "custom" -> "Custom Lat, LON"
+                else -> selected
+            },
             onValueChange = {},
             readOnly = true,
             label = { Text("Choose") },
@@ -130,7 +151,10 @@ private fun PointPicker(selected: String, labels: List<String>, onSelect: (Strin
             modifier = Modifier.menuAnchor().fillMaxWidth(),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(text = { Text("Current position") }, onClick = { onSelect("current"); expanded = false })
+            DropdownMenuItem(
+                text = { Text(if (hasCurrent) "Current position" else "Current (unmocked) position") },
+                onClick = { onSelect("current"); expanded = false },
+            )
             DropdownMenuItem(text = { Text("Custom Lat, LON") }, onClick = { onSelect("custom"); expanded = false })
             labels.forEach { l ->
                 DropdownMenuItem(text = { Text(l) }, onClick = { onSelect(l); expanded = false })
