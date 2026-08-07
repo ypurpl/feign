@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -207,11 +208,11 @@ private fun FavouritesCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Favourites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { editMode = !editMode; selected.clear() }) {
+                FilledTonalIconButton(onClick = { editMode = !editMode; selected.clear() }) {
                     Icon(Icons.Filled.Edit, contentDescription = if (editMode) "Done" else "Edit")
                 }
-                IconButton(onClick = onAddManual) { Icon(Icons.Filled.Add, contentDescription = "Add") }
-                IconButton(onClick = onAddCurrent, enabled = canAddCurrent) {
+                FilledTonalIconButton(onClick = onAddManual) { Icon(Icons.Filled.Add, contentDescription = "Add") }
+                FilledTonalIconButton(onClick = onAddCurrent, enabled = canAddCurrent) {
                     Icon(Icons.Filled.AddLocation, contentDescription = "Add current")
                 }
             }
