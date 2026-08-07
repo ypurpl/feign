@@ -21,7 +21,7 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class AppSettings(
     val updateFrequencyMs: Long = 1_000L,
     val sessionDurationSec: Long = 0L, // 0 = indefinite
-    val joystickStepDegrees: Double = 0.0005, // ~50 m
+    val joystickStepDegrees: Double = 0.00045, // 50 m
     val continueAfterTrip: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val gpsProvider: Boolean = true,
@@ -64,7 +64,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         AppSettings(
             updateFrequencyMs = p[Keys.UPDATE_FREQ] ?: 1_000L,
             sessionDurationSec = p[Keys.SESSION_DURATION] ?: 0L,
-            joystickStepDegrees = p[Keys.JOYSTICK_STEP]?.toDoubleOrNull() ?: 0.0005,
+            joystickStepDegrees = p[Keys.JOYSTICK_STEP]?.toDoubleOrNull() ?: 0.00045,
             continueAfterTrip = p[Keys.CONTINUE_AFTER_TRIP] ?: true,
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "SYSTEM") }
                 .getOrDefault(ThemeMode.SYSTEM),

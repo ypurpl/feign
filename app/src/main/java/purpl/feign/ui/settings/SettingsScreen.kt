@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import android.provider.DocumentsContract
 import kotlinx.coroutines.delay
@@ -78,10 +80,12 @@ fun SettingsScreen(viewModel: AppViewModel) {
 
         HorizontalDivider()
         SectionTitle("Options")
-        SliderSetting("Update frequency", valueMs = settings.updateFrequencyMs, range = 200.0..10000.0,
-            onValue = { viewModel.setUpdateFrequency(it.toLong()) }, fmt = { it.toLong().toString() + " ms" })
-        SliderSetting("Step", valueDeg = settings.joystickStepDegrees, range = 0.00005..0.01,
-            onValue = { viewModel.setJoystickStep(it) }, fmt = { (it * 111_000.0).roundToInt().toString() + " m" })
+        NumericSetting("Update frequency", value = settings.updateFrequencyMs.toInt(), range = 200..10000, default = 1000, unit = " ms") {
+            viewModel.setUpdateFrequency(it.toLong())
+        }
+        NumericSetting("Step", value = (settings.joystickStepDegrees * 111_000.0).roundToInt(), range = 1..5000, default = 50, unit = " m") {
+            viewModel.setJoystickStep(it / 111_000.0)
+        }
         SettingSwitch("Stay at end", settings.continueAfterTrip) { viewModel.setContinueAfterTrip(it) }
 
         HorizontalDivider()
@@ -138,24 +142,51 @@ private fun SettingSwitch(label: String, checked: Boolean, hint: String? = null,
     }
 }
 
+// Numeric text entry (precise) + coarse discrete slider persisting only on release + Reset.
+// Material guidance: for a large precise numeric range use a text field; keep the slider
+// coarse and commit on release to avoid per-pixel DataStore writes (the lag).
 @Composable
-private fun SliderSetting(
+private fun NumericSetting(
     label: String,
-    valueMs: Long? = null,
-    valueDeg: Double? = null,
-    range: ClosedFloatingPointRange<Double>,
-    onValue: (Double) -> Unit,
-    fmt: (Double) -> String,
+    value: Int,
+    range: IntRange,
+    default: Int,
+    unit: String,
+    onValue: (Int) -> Unit,
 ) {
-    val v = valueMs?.toDouble() ?: valueDeg ?: 0.0
-    Column {
-        Row {
-            Text(label, Modifier.weight(1f))
-            Text(fmt(v))
+    var draft by remember(value) { mutableStateOf(value.toString()) }
+    var sliderLocal by remember(value) { mutableStateOf(value.coerceIn(range)) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = {
+                    draft = it.filter { c -> c.isDigit() }
+                    draft.toIntOrNull()?.let(onValue)
+                },
+                label = { Text(label) },
+                suffix = { Text(unit) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(onClick = { draft = default.toString(); sliderLocal = default; onValue(default) }) {
+                Text("Reset")
+            }
         }
-        Slider(value = v.toFloat(), onValueChange = { onValue(it.toDouble()) }, valueRange = range.start.toFloat()..range.endInclusive.toFloat())
+        Slider(
+            value = sliderLocal.toFloat(),
+            onValueChange = { sliderLocal = it.toInt().coerceIn(range) },
+            onValueChangeFinished = { onValue(sliderLocal) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = stepsFor(range),
+        )
     }
 }
+
+private fun stepsFor(range: IntRange): Int =
+    ((range.last - range.first) / 20 - 1).coerceAtLeast(0).coerceAtMost(20)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
