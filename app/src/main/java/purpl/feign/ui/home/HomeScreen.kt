@@ -45,6 +45,7 @@ import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
 import purpl.feign.ui.components.LatLonField
+import purpl.feign.ui.components.parseLatLon
 
 @Composable
 fun HomeScreen(viewModel: AppViewModel) {
@@ -54,6 +55,7 @@ fun HomeScreen(viewModel: AppViewModel) {
     val latLng by viewModel.latLngInput.collectAsStateWithLifecycle()
     var pendingMessage by remember { mutableStateOf<String?>(null) }
     var showFavs by remember { mutableStateOf(false) }
+    var showAddFav by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Bookmark?>(null) }
 
     val fixedName = run {
@@ -112,6 +114,7 @@ fun HomeScreen(viewModel: AppViewModel) {
             canAddCurrent = state.current != null || state.fixed != null,
             onToggleExpanded = { showFavs = !showFavs },
             onAddCurrent = { viewModel.addCurrentToFavourites() },
+            onAddManual = { showAddFav = true },
             onStart = { b -> viewModel.requestNotifIfNeeded { viewModel.startFixedFromBookmark(b) } },
             onEdit = { b -> editing = b },
             onDelete = { viewModel.deleteBookmark(it) },
@@ -124,6 +127,15 @@ fun HomeScreen(viewModel: AppViewModel) {
                 onSave = { newLabel ->
                     if (newLabel.isNotBlank()) viewModel.renameBookmark(b, newLabel)
                     editing = null
+                },
+            )
+        }
+        if (showAddFav) {
+            AddFavouriteDialog(
+                onDismiss = { showAddFav = false },
+                onSave = { label, point ->
+                    viewModel.addBookmark(label, point)
+                    showAddFav = false
                 },
             )
         }
@@ -166,6 +178,7 @@ private fun FavouritesSection(
     canAddCurrent: Boolean,
     onToggleExpanded: () -> Unit,
     onAddCurrent: () -> Unit,
+    onAddManual: () -> Unit,
     onStart: (Bookmark) -> Unit,
     onEdit: (Bookmark) -> Unit,
     onDelete: (Bookmark) -> Unit,
@@ -174,9 +187,8 @@ private fun FavouritesSection(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Favourites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = onAddCurrent, enabled = canAddCurrent) {
-                    Text("Add current")
-                }
+                OutlinedButton(onClick = onAddManual) { Text("Add") }
+                OutlinedButton(onClick = onAddCurrent, enabled = canAddCurrent) { Text("Add current") }
             }
             if (bookmarks.isEmpty()) {
                 Text("No favourites.", style = MaterialTheme.typography.bodySmall)
@@ -201,6 +213,28 @@ private fun FavouritesSection(
             }
         }
     }
+}
+
+@Composable
+private fun AddFavouriteDialog(onDismiss: () -> Unit, onSave: (String, GeoPoint) -> Unit) {
+    var label by remember { mutableStateOf("") }
+    var latLon by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add favourite") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(label, { label = it }, label = { Text("Label") }, singleLine = true)
+                LatLonField(latLon, { latLon = it })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                parseLatLon(latLon)?.let { onSave(label.ifBlank { "Favourite" }, it) } ?: onDismiss()
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable
