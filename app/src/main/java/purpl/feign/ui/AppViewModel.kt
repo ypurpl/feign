@@ -205,6 +205,9 @@ class AppViewModel @Inject constructor(
         }
     }
     fun clearBackupMessage() { backupMessage.value = null }
+    fun persistTripStart(s: String) = viewModelScope.launch { settingsRepository.setTripStart(s) }
+    fun persistTripEnd(s: String) = viewModelScope.launch { settingsRepository.setTripEnd(s) }
+    fun persistTripDuration(sec: String) = viewModelScope.launch { settingsRepository.setTripDuration(sec.toIntOrNull() ?: 60) }
     fun setFusedGms(v: Boolean) = viewModelScope.launch { settingsRepository.setFusedGms(v) }
 
     /** Joystick master switch: default off; enabling requires overlay permission. */

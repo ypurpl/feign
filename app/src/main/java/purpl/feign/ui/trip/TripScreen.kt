@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
 import purpl.feign.core.engine.MockMode
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
@@ -49,6 +51,13 @@ fun TripScreen(viewModel: AppViewModel) {
     var startCustom by remember { mutableStateOf("") }
     var endCustom by remember { mutableStateOf("") }
     var durationSec by remember { mutableStateOf("60") }
+
+    LaunchedEffect(Unit) {
+        val prefs = viewModel.settings.first()
+        prefs.tripStart?.let { startCustom = it; startChoice = "custom" }
+        prefs.tripEnd?.let { endCustom = it; endChoice = "custom" }
+        durationSec = prefs.tripDurationSec.toString()
+    }
 
     val startPoint: GeoPoint? = remember(startChoice, startCustom) {
         when (startChoice) {
@@ -87,13 +96,13 @@ fun TripScreen(viewModel: AppViewModel) {
 
         Text("Start point", style = MaterialTheme.typography.titleMedium)
         PointPicker(startChoice, bookmarks.map { it.label }, hasCurrent = current != null) { startChoice = it }
-        if (startChoice == "custom") LatLonField(startCustom, { startCustom = it }, label = "Start (LAT, LON)", modifier = Modifier.fillMaxWidth())
+        if (startChoice == "custom") LatLonField(startCustom, { startCustom = it; viewModel.persistTripStart(it) }, label = "Start (LAT, LON)", modifier = Modifier.fillMaxWidth())
         Text("End point", style = MaterialTheme.typography.titleMedium)
         PointPicker(endChoice, bookmarks.map { it.label }, hasCurrent = current != null) { endChoice = it }
-        if (endChoice == "custom") LatLonField(endCustom, { endCustom = it }, label = "End (LAT, LON)", modifier = Modifier.fillMaxWidth())
+        if (endChoice == "custom") LatLonField(endCustom, { endCustom = it; viewModel.persistTripEnd(it) }, label = "End (LAT, LON)", modifier = Modifier.fillMaxWidth())
 
         OutlinedTextField(
-            value = durationSec, onValueChange = { durationSec = it.filter { c -> c.isDigit() } },
+            value = durationSec, onValueChange = { durationSec = it.filter { c -> c.isDigit() }; viewModel.persistTripDuration(durationSec) },
             label = { Text("Duration (seconds)") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )

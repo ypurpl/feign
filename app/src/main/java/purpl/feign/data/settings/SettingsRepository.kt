@@ -37,6 +37,9 @@ data class AppSettings(
     val lastBackupAtMs: Long = 0L,
     val lastLat: Double? = null,
     val lastLng: Double? = null,
+    val tripStart: String? = null,
+    val tripEnd: String? = null,
+    val tripDurationSec: Int = 60,
 )
 
 @Singleton
@@ -58,6 +61,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at_ms")
         val LAST_LAT = stringPreferencesKey("last_lat")
         val LAST_LNG = stringPreferencesKey("last_lng")
+        val TRIP_START = stringPreferencesKey("trip_start")
+        val TRIP_END = stringPreferencesKey("trip_end")
+        val TRIP_DURATION = intPreferencesKey("trip_duration_sec")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -78,6 +84,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             lastBackupAtMs = p[Keys.LAST_BACKUP_AT] ?: 0L,
             lastLat = p[Keys.LAST_LAT]?.toDoubleOrNull(),
             lastLng = p[Keys.LAST_LNG]?.toDoubleOrNull(),
+            tripStart = p[Keys.TRIP_START],
+            tripEnd = p[Keys.TRIP_END],
+            tripDurationSec = p[Keys.TRIP_DURATION] ?: 60,
         )
     }
 
@@ -99,6 +108,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         it[Keys.LAST_LAT] = lat.toString()
         it[Keys.LAST_LNG] = lng.toString()
     }
+    suspend fun setTripStart(s: String) = edit { it[Keys.TRIP_START] = s }
+    suspend fun setTripEnd(s: String) = edit { it[Keys.TRIP_END] = s }
+    suspend fun setTripDuration(sec: Int) = edit { it[Keys.TRIP_DURATION] = sec }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit { prefs -> block(prefs) }
