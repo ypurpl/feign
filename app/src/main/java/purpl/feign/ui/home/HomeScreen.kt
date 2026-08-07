@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddLocation
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -211,7 +212,7 @@ private fun FavouritesCard(
                 }
                 IconButton(onClick = onAddManual) { Icon(Icons.Filled.Add, contentDescription = "Add") }
                 IconButton(onClick = onAddCurrent, enabled = canAddCurrent) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add current")
+                    Icon(Icons.Filled.AddLocation, contentDescription = "Add current")
                 }
             }
 
