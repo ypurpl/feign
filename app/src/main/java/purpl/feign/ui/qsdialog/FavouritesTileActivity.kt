@@ -7,7 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -51,7 +52,7 @@ class FavouritesTileActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FeignTheme(AppSettings()) {
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Surface {
                     var bookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
                     var lastUsed by remember { mutableStateOf<GeoPoint?>(null) }
                     var expanded by remember { mutableStateOf(false) }
@@ -65,7 +66,7 @@ class FavouritesTileActivity : ComponentActivity() {
                     }
 
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
+                        Modifier.fillMaxWidth().wrapContentHeight().verticalScroll(rememberScrollState()).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         lastUsed?.let { p ->

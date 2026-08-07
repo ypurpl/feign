@@ -6,7 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -52,7 +53,7 @@ class TripDialogActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FeignTheme(AppSettings()) {
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Surface {
                     TripDialogContent(engine, repository, onClose = { finish() })
                 }
             }
@@ -70,7 +71,7 @@ private fun TripDialogContent(engine: MockEngine, repository: BookmarksRepositor
     var endIndex by remember { mutableStateOf(-1) }
     var duration by remember { mutableStateOf("60") }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().wrapContentHeight().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Text("Mock trip", style = MaterialTheme.typography.titleLarge)
 
         val trip = state.trip
