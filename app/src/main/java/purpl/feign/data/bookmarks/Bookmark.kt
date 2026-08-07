@@ -11,6 +11,7 @@ data class Bookmark(
     val lat: Double,
     val lng: Double,
     val zoom: Double? = null,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis(),
 )

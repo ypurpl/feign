@@ -160,6 +160,8 @@ class AppViewModel @Inject constructor(
     }
     fun startFixedFromBookmark(b: Bookmark) = startFixed(GeoPoint(b.lat, b.lng))
     fun deleteBookmark(b: Bookmark) = viewModelScope.launch { bookmarksRepository.delete(b) }
+    fun deleteBookmarks(ids: List<Long>) = viewModelScope.launch { for (id in ids) bookmarksRepository.deleteById(id) }
+    fun reorderBookmarks(orderedIds: List<Long>) = viewModelScope.launch { bookmarksRepository.reorder(orderedIds) }
     fun renameBookmark(b: Bookmark, label: String) =
         viewModelScope.launch { bookmarksRepository.upsert(b.copy(label = label)) }
     suspend fun importJson(json: String): Int = bookmarksRepository.importJson(json)

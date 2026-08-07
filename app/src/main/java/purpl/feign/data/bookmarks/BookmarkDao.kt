@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface BookmarkDao {
 
-    @Query("SELECT * FROM bookmarks ORDER BY updated_at DESC")
+    @Query("SELECT * FROM bookmarks ORDER BY sort_order ASC, updated_at DESC")
     fun observeAll(): Flow<List<Bookmark>>
 
-    @Query("SELECT * FROM bookmarks ORDER BY updated_at DESC")
+    @Query("SELECT * FROM bookmarks ORDER BY sort_order ASC, updated_at DESC")
     suspend fun getAll(): List<Bookmark>
 
     @Query("SELECT * FROM bookmarks WHERE id = :id")
@@ -28,9 +28,18 @@ interface BookmarkDao {
     @Delete
     suspend fun delete(bookmark: Bookmark)
 
-    @Query("SELECT COUNT(*) FROM bookmarks")
-    suspend fun count(): Int
+    @Query("DELETE FROM bookmarks WHERE id = :id")
+    suspend fun deleteById(id: Long)
 
     @Query("DELETE FROM bookmarks")
     suspend fun clearAll()
+
+    @Query("SELECT COUNT(*) FROM bookmarks")
+    suspend fun count(): Int
+
+    @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM bookmarks")
+    suspend fun nextOrder(): Int
+
+    @Query("UPDATE bookmarks SET sort_order = :order WHERE id = :id")
+    suspend fun updateOrder(id: Long, order: Int)
 }

@@ -18,12 +18,19 @@ class BookmarksRepository @Inject constructor(private val dao: BookmarkDao) {
 
     suspend fun upsert(bookmark: Bookmark): Long =
         if (bookmark.id == 0L) {
-            dao.insert(bookmark.copy(createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
+            dao.insert(bookmark.copy(sortOrder = dao.nextOrder(), createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
         } else {
             dao.update(bookmark.copy(updatedAt = System.currentTimeMillis())); bookmark.id
         }
 
     suspend fun delete(bookmark: Bookmark) = dao.delete(bookmark)
+
+    suspend fun deleteById(id: Long) = dao.deleteById(id)
+
+    /** Persists a new order for the given bookmark ids (dragged into this order). */
+    suspend fun reorder(orderedIds: List<Long>) {
+        orderedIds.forEachIndexed { index, id -> dao.updateOrder(id, index) }
+    }
 
     suspend fun clearAll() = dao.clearAll()
 

@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -16,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,18 +33,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
+import org.burnoutcrew.reorderable.SpringDragCancelledAnimation
+import org.burnoutcrew.reorderable.detectReorder
+import org.burnoutcrew.reorderable.rememberReorderableLazyListState
+import org.burnoutcrew.reorderable.reorderable
 import purpl.feign.core.engine.MockMode
-import purpl.feign.core.system.SystemSettingsLinks
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
@@ -55,8 +63,8 @@ fun HomeScreen(viewModel: AppViewModel) {
     val latLng by viewModel.latLngInput.collectAsStateWithLifecycle()
     var pendingMessage by remember { mutableStateOf<String?>(null) }
     var showFavs by remember { mutableStateOf(false) }
-    var showAddFav by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Bookmark?>(null) }
+    var showAddFav by remember { mutableStateOf(false) }
 
     val fixedName = run {
         val p = state.fixed ?: state.current
@@ -80,6 +88,7 @@ fun HomeScreen(viewModel: AppViewModel) {
 
         Text(if (fixedName != null) "Fixed position — $fixedName" else "Fixed position", style = MaterialTheme.typography.titleMedium)
         LatLonField(value = latLng, onValue = viewModel::onLatLngChanged, modifier = Modifier.fillMaxWidth())
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
@@ -108,7 +117,7 @@ fun HomeScreen(viewModel: AppViewModel) {
 
         HorizontalDivider()
 
-        FavouritesSection(
+        FavouritesCard(
             bookmarks = bookmarks,
             expanded = showFavs,
             canAddCurrent = state.current != null || state.fixed != null,
@@ -116,8 +125,10 @@ fun HomeScreen(viewModel: AppViewModel) {
             onAddCurrent = { viewModel.addCurrentToFavourites() },
             onAddManual = { showAddFav = true },
             onStart = { b -> viewModel.requestNotifIfNeeded { viewModel.startFixedFromBookmark(b) } },
-            onEdit = { b -> editing = b },
-            onDelete = { viewModel.deleteBookmark(it) },
+            onEditOne = { b -> editing = b },
+            onDeleteOne = { b -> viewModel.deleteBookmark(b) },
+            onDeleteMany = { ids -> viewModel.deleteBookmarks(ids) },
+            onReorder = { ids -> viewModel.reorderBookmarks(ids) },
         )
 
         editing?.let { b ->
@@ -172,7 +183,7 @@ private fun JoystickRow(enabled: Boolean, canDraw: Boolean, onToggle: (Boolean) 
 }
 
 @Composable
-private fun FavouritesSection(
+private fun FavouritesCard(
     bookmarks: List<Bookmark>,
     expanded: Boolean,
     canAddCurrent: Boolean,
@@ -180,30 +191,53 @@ private fun FavouritesSection(
     onAddCurrent: () -> Unit,
     onAddManual: () -> Unit,
     onStart: (Bookmark) -> Unit,
-    onEdit: (Bookmark) -> Unit,
-    onDelete: (Bookmark) -> Unit,
+    onEditOne: (Bookmark) -> Unit,
+    onDeleteOne: (Bookmark) -> Unit,
+    onDeleteMany: (List<Long>) -> Unit,
+    onReorder: (List<Long>) -> Unit,
 ) {
+    var editMode by remember { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<Long>() }
+    var confirmIds by remember { mutableStateOf<List<Long>?>(null) }
+
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Favourites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { editMode = !editMode; selected.clear() }) {
+                    Text(if (editMode) "Done" else "Edit")
+                }
                 OutlinedButton(onClick = onAddManual) { Text("Add") }
                 OutlinedButton(onClick = onAddCurrent, enabled = canAddCurrent) { Text("Add current") }
             }
+
             if (bookmarks.isEmpty()) {
                 Text("No favourites.", style = MaterialTheme.typography.bodySmall)
+            } else if (editMode) {
+                FavouritesEditor(
+                    bookmarks = bookmarks,
+                    selected = selected,
+                    expanded = expanded,
+                    onToggleExpanded = onToggleExpanded,
+                    onStart = onStart,
+                    onEditOne = onEditOne,
+                    onDeleteOneRequest = { b -> confirmIds = listOf(b.id) },
+                    onReorder = onReorder,
+                )
+                if (selected.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { confirmIds = selected.toList() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (selected.size == 1) "Delete 1 favourite" else "Delete ${selected.size} favourites") }
+                }
             } else {
                 val visible = if (expanded) bookmarks else bookmarks.take(3)
                 visible.forEach { b ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { onStart(b) }, modifier = Modifier.weight(1f)) {
-                            Column(horizontalAlignment = Alignment.Start) {
-                                Text(b.label)
-                                Text("${b.lat}, ${b.lng}", style = MaterialTheme.typography.bodySmall)
-                            }
+                    TextButton(onClick = { onStart(b) }, modifier = Modifier.fillMaxWidth()) {
+                        Column(horizontalAlignment = Alignment.Start) {
+                            Text(b.label)
+                            Text("${b.lat}, ${b.lng}", style = MaterialTheme.typography.bodySmall)
                         }
-                        IconButton(onClick = { onEdit(b) }) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
-                        IconButton(onClick = { onDelete(b) }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
                     }
                 }
                 if (bookmarks.size > 3) {
@@ -211,6 +245,78 @@ private fun FavouritesSection(
                         Text(if (expanded) "Show less" else "View all (${bookmarks.size})")
                     }
                 }
+            }
+        }
+    }
+
+    confirmIds?.let { ids ->
+        AlertDialog(
+            onDismissRequest = { confirmIds = null },
+            title = { Text(if (ids.size == 1) "Delete favourite?" else "Delete ${ids.size} favourites?") },
+            text = { Text("This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteMany(ids); selected.removeAll(ids.toSet()); confirmIds = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmIds = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Edit-mode favourites: checkboxes, drag handles, per-row edit/delete. */
+@Composable
+private fun FavouritesEditor(
+    bookmarks: List<Bookmark>,
+    selected: SnapshotStateList<Long>,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onStart: (Bookmark) -> Unit,
+    onEditOne: (Bookmark) -> Unit,
+    onDeleteOneRequest: (Bookmark) -> Unit,
+    onReorder: (List<Long>) -> Unit,
+) {
+    val local = remember { mutableStateListOf<Bookmark>() }
+    LaunchedEffect(bookmarks) { if (local.isEmpty()) local.addAll(bookmarks) }
+
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(
+        { from, to ->
+            val moved = local.removeAt(from.index)
+            local.add(to.index, moved)
+            onReorder(local.map { it.id })
+        },
+        listState,
+        { _, _ -> true },
+        { _, _ -> },
+        0.dp,
+        SpringDragCancelledAnimation(),
+    )
+
+    LazyColumn(state = listState, modifier = Modifier.heightIn(max = 300.dp)) {
+        itemsIndexed(local, key = { _, b -> b.id }) { _, b ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .reorderable(reorderState),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = b.id in selected,
+                    onCheckedChange = { checked -> if (checked) selected.add(b.id) else selected.remove(b.id) },
+                )
+                Row(Modifier.weight(1f)) {
+                    Text(b.label, Modifier.weight(1f))
+                    IconButton(onClick = { onEditOne(b) }) { Icon(Icons.Filled.Edit, contentDescription = "Rename") }
+                    IconButton(onClick = { onDeleteOneRequest(b) }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                    }
+                }
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = "Drag to reorder",
+                    modifier = Modifier.detectReorder(reorderState),
+                )
             }
         }
     }
