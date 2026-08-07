@@ -10,13 +10,9 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,9 +20,30 @@ import androidx.compose.ui.unit.sp
 import purpl.feign.data.settings.AppSettings
 import purpl.feign.data.settings.ThemeMode
 
-// Expressive: vivid dynamic color; fallbacks for pre-dynamic.
-private val LightFallback = lightColorScheme(tertiary = Color(0xFFFF5C8A))
-private val DarkFallback = darkColorScheme(tertiary = Color(0xFFFFB1C9))
+// Vivid, non-dynamic expressive palette — unmistakably different on any device.
+private val ExpressiveLight = lightColorScheme(
+    primary = Color(0xFF7B00E0), onPrimary = Color.White,
+    primaryContainer = Color(0xFFEBDCFF), onPrimaryContainer = Color(0xFF240043),
+    secondary = Color(0xFF00A86B), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFB7F5DC), onSecondaryContainer = Color(0xFF004732),
+    tertiary = Color(0xFFFF2E88), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFD9E8), onTertiaryContainer = Color(0xFF3A0000),
+    background = Color(0xFFFFF8FE), surface = Color(0xFFFFF8FE),
+    surfaceContainer = Color(0xFFF3E7FD), surfaceContainerHigh = Color(0xFFEDDBFB),
+    error = Color(0xFFB3261E),
+)
+
+private val ExpressiveDark = darkColorScheme(
+    primary = Color(0xFFD2B0FF), onPrimary = Color(0xFF3D0070),
+    primaryContainer = Color(0xFF5C00A3), onPrimaryContainer = Color(0xFFEBDCFF),
+    secondary = Color(0xFF7BE8C2), onSecondary = Color(0xFF003824),
+    secondaryContainer = Color(0xFF005039), onSecondaryContainer = Color(0xFFB7F5DC),
+    tertiary = Color(0xFFFF9DC4), onTertiary = Color(0xFF56002E),
+    tertiaryContainer = Color(0xFF7D003E), onTertiaryContainer = Color(0xFFFFD9E8),
+    background = Color(0xFF17131B), surface = Color(0xFF17131B),
+    surfaceContainer = Color(0xFF211C24), surfaceContainerHigh = Color(0xFF2C2631),
+    error = Color(0xFFFFB4AB),
+)
 
 // Expressive shapes: large, soft, playful mixed radii.
 private val ExpressiveShapes = Shapes(
@@ -60,10 +77,7 @@ fun FeignTheme(settings: AppSettings, content: @Composable () -> Unit) {
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val context = LocalContext.current
-    val colors = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (dark) DarkFallback else expressiveLightColorScheme()
+    val colors = if (dark) ExpressiveDark else ExpressiveLight
 
     MaterialExpressiveTheme(
         colorScheme = colors,
