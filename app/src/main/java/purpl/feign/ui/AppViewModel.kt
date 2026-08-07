@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.bookmarks.BookmarksRepository
 import purpl.feign.data.model.GeoPoint
+import purpl.feign.ui.components.parseLatLon
 import purpl.feign.data.settings.AppSettings
 import purpl.feign.data.settings.SettingsRepository
 import purpl.feign.data.settings.ThemeMode
@@ -49,9 +50,8 @@ class AppViewModel @Inject constructor(
     val bookmarks: StateFlow<List<Bookmark>> =
         bookmarksRepository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Home coordinate input + geo-intent prefill.
-    val latInput = MutableStateFlow("")
-    val lngInput = MutableStateFlow("")
+    // Home coordinate input ("LAT, LON") + geo-intent prefill.
+    val latLngInput = MutableStateFlow("")
     val pendingGeo = MutableStateFlow<GeoPoint?>(null)
     val geoNotice = MutableStateFlow<String?>(null)
     val backupMessage = MutableStateFlow<String?>(null)
@@ -70,8 +70,7 @@ class AppViewModel @Inject constructor(
             val s = settingsRepository.settings.first()
             val lat = s.lastLat; val lng = s.lastLng
             if (lat != null && lng != null) {
-                latInput.value = lat.toString()
-                lngInput.value = lng.toString()
+                latLngInput.value = "$lat, $lng"
             }
             backupScheduler.ensureScheduled(settingsRepository.settings)
         }
@@ -94,34 +93,25 @@ class AppViewModel @Inject constructor(
     fun canDrawOverlays(): Boolean = SystemSettingsLinks.canDrawOverlays(context)
 
     fun applyInputs(lat: Double, lng: Double) {
-        latInput.value = lat.toString()
-        lngInput.value = lng.toString()
+        latLngInput.value = "$lat, $lng"
         viewModelScope.launch { settingsRepository.setLastPosition(lat, lng) }
     }
 
-    fun onLatLngChanged(lat: String, lng: String) {
-        latInput.value = lat
-        lngInput.value = lng
-        val la = lat.toDoubleOrNull(); val ln = lng.toDoubleOrNull()
-        if (la != null && ln != null) {
-            viewModelScope.launch { settingsRepository.setLastPosition(la, ln) }
+    fun onLatLngChanged(latLng: String) {
+        latLngInput.value = latLng
+        parseLatLon(latLng)?.let { p ->
+            viewModelScope.launch { settingsRepository.setLastPosition(p.lat, p.lng) }
         }
     }
 
     fun setFromInputsAndStart() {
-        val lat = latInput.value.toDoubleOrNull()
-        val lng = lngInput.value.toDoubleOrNull()
-        if (lat == null || lng == null) {
-            geoNotice.value = "Enter a valid latitude and longitude."
-            return
-        }
-        if (lat in -90.0..90.0 && lng in -180.0..180.0) startFixed(GeoPoint(lat, lng))
-        else geoNotice.value = "Coordinates out of range."
+        val p = parseLatLon(latLngInput.value)
+        if (p == null) geoNotice.value = "Enter valid LAT, LON."
+        else startFixed(p)
     }
 
     fun startFixed(point: GeoPoint) {
-        latInput.value = point.lat.toString()
-        lngInput.value = point.lng.toString()
+        latLngInput.value = "${point.lat}, ${point.lng}"
         viewModelScope.launch { settingsRepository.setLastPosition(point.lat, point.lng) }
         engine.startFixed(point)
     }

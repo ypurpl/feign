@@ -34,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import purpl.feign.core.engine.MockMode
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
+import purpl.feign.ui.components.LatLonField
+import purpl.feign.ui.components.parseLatLon
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,13 +46,23 @@ fun TripScreen(viewModel: AppViewModel) {
 
     var startChoice by remember { mutableStateOf("current") }
     var endChoice by remember { mutableStateOf("") }
+    var startCustom by remember { mutableStateOf("") }
+    var endCustom by remember { mutableStateOf("") }
     var durationSec by remember { mutableStateOf("60") }
 
-    val startPoint: GeoPoint? = remember(startChoice) {
-        if (startChoice == "current") current else bookmarks.find { it.label == startChoice }?.let { GeoPoint(it.lat, it.lng) }
+    val startPoint: GeoPoint? = remember(startChoice, startCustom) {
+        when (startChoice) {
+            "current" -> current
+            "custom" -> parseLatLon(startCustom)
+            else -> bookmarks.find { it.label == startChoice }?.let { GeoPoint(it.lat, it.lng) }
+        }
     }
-    val endPoint: GeoPoint? = remember(endChoice) {
-        if (endChoice == "current") current else bookmarks.find { it.label == endChoice }?.let { GeoPoint(it.lat, it.lng) }
+    val endPoint: GeoPoint? = remember(endChoice, endCustom) {
+        when (endChoice) {
+            "current" -> current
+            "custom" -> parseLatLon(endCustom)
+            else -> bookmarks.find { it.label == endChoice }?.let { GeoPoint(it.lat, it.lng) }
+        }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -75,8 +87,10 @@ fun TripScreen(viewModel: AppViewModel) {
 
         Text("Start point", style = MaterialTheme.typography.titleMedium)
         PointPicker(startChoice, bookmarks.map { it.label }, hasCurrent = current != null) { startChoice = it }
+        if (startChoice == "custom") LatLonField(startCustom, { startCustom = it }, label = "Start (LAT, LON)", modifier = Modifier.fillMaxWidth())
         Text("End point", style = MaterialTheme.typography.titleMedium)
         PointPicker(endChoice, bookmarks.map { it.label }, hasCurrent = current != null) { endChoice = it }
+        if (endChoice == "custom") LatLonField(endCustom, { endCustom = it }, label = "End (LAT, LON)", modifier = Modifier.fillMaxWidth())
 
         OutlinedTextField(
             value = durationSec, onValueChange = { durationSec = it.filter { c -> c.isDigit() } },
@@ -90,7 +104,6 @@ fun TripScreen(viewModel: AppViewModel) {
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Start trip") }
 
-        Text("Tip: you can also start a trip from the Quick Settings tile.", style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -100,7 +113,8 @@ private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Bool
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = selected, onValueChange = {},
+            value = when (selected) { "current" -> "Current position"; "custom" -> "Custom Lat, LON"; else -> selected },
+            onValueChange = {},
             readOnly = true,
             label = { Text("Choose") },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
@@ -108,6 +122,7 @@ private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Bool
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (hasCurrent) DropdownMenuItem(text = { Text("Current position") }, onClick = { onSelect("current"); expanded = false })
+            DropdownMenuItem(text = { Text("Custom Lat, LON") }, onClick = { onSelect("custom"); expanded = false })
             labels.forEach { l ->
                 DropdownMenuItem(text = { Text(l) }, onClick = { onSelect(l); expanded = false })
             }

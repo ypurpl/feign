@@ -44,14 +44,14 @@ import purpl.feign.core.system.SystemSettingsLinks
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
+import purpl.feign.ui.components.LatLonField
 
 @Composable
 fun HomeScreen(viewModel: AppViewModel) {
     val state by viewModel.engineState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
-    val lat by viewModel.latInput.collectAsStateWithLifecycle()
-    val lng by viewModel.lngInput.collectAsStateWithLifecycle()
+    val latLng by viewModel.latLngInput.collectAsStateWithLifecycle()
     var pendingMessage by remember { mutableStateOf<String?>(null) }
     var showFavs by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Bookmark?>(null) }
@@ -77,20 +77,7 @@ fun HomeScreen(viewModel: AppViewModel) {
         pendingMessage?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
 
         Text(if (fixedName != null) "Fixed position — $fixedName" else "Fixed position", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = lat, onValueChange = { viewModel.onLatLngChanged(it, lng) },
-                label = { Text("Latitude") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedTextField(
-                value = lng, onValueChange = { viewModel.onLatLngChanged(lat, it) },
-                label = { Text("Longitude") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f),
-            )
-        }
+        LatLonField(value = latLng, onValue = viewModel::onLatLngChanged, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
