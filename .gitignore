@@ -24,3 +24,6 @@ Thumbs.db
 
 # Kotlin Gradle plugin (compiler sessions/caches)
 .kotlin/
+
+# piolium
+piolium/
