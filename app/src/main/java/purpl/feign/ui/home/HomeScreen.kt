@@ -193,21 +193,22 @@ private fun FavouritesSection(
             if (bookmarks.isEmpty()) {
                 Text("No favourites.", style = MaterialTheme.typography.bodySmall)
             } else {
-                TextButton(onClick = onToggleExpanded, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (expanded) "Hide" else "Show")
-                }
-                if (expanded) {
-                    bookmarks.forEach { b ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            TextButton(onClick = { onStart(b) }, modifier = Modifier.weight(1f)) {
-                                Column(horizontalAlignment = Alignment.Start) {
-                                    Text(b.label)
-                                    Text("${b.lat}, ${b.lng}", style = MaterialTheme.typography.bodySmall)
-                                }
+                val visible = if (expanded) bookmarks else bookmarks.take(3)
+                visible.forEach { b ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { onStart(b) }, modifier = Modifier.weight(1f)) {
+                            Column(horizontalAlignment = Alignment.Start) {
+                                Text(b.label)
+                                Text("${b.lat}, ${b.lng}", style = MaterialTheme.typography.bodySmall)
                             }
-                            IconButton(onClick = { onEdit(b) }) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
-                            IconButton(onClick = { onDelete(b) }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
                         }
+                        IconButton(onClick = { onEdit(b) }) { Icon(Icons.Filled.Edit, contentDescription = "Edit name") }
+                        IconButton(onClick = { onDelete(b) }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+                    }
+                }
+                if (bookmarks.size > 3) {
+                    TextButton(onClick = onToggleExpanded, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (expanded) "Show less" else "View all (${bookmarks.size})")
                     }
                 }
             }
