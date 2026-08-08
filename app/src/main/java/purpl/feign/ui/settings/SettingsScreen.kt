@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.ui.AppViewModel
+import purpl.feign.ui.components.RadioOptionDialog
 import kotlin.math.roundToInt
 import java.text.DateFormat
 import java.util.Date
@@ -190,39 +191,36 @@ private fun NumericSetting(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = current.name, onValueChange = {}, readOnly = true,
-            label = { Text("Theme") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Theme: ${current.name}")
+    }
+    if (open) {
+        RadioOptionDialog(
+            title = "Theme",
+            options = ThemeMode.entries.map { it.name to it },
+            selected = { it == current },
+            onSelect = { onSelect(it); open = false },
+            onDismiss = { open = false },
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            ThemeMode.entries.forEach { mode ->
-                DropdownMenuItem(text = { Text(mode.name) }, onClick = { onSelect(mode); expanded = false })
-            }
-        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BackupIntervalPicker(currentDays: Int, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
     val options = listOf("Off" to 0, "Daily" to 1, "Every 3 days" to 3, "Weekly" to 7, "Monthly" to 30)
     val label = options.firstOrNull { it.second == currentDays }?.first ?: "Every $currentDays days"
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = label, onValueChange = {}, readOnly = true,
-            label = { Text("Auto-backup") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Auto-backup: $label")
+    }
+    if (open) {
+        RadioOptionDialog(
+            title = "Auto-backup",
+            options = options,
+            selected = { it == currentDays },
+            onSelect = { onSelect(it); open = false },
+            onDismiss = { open = false },
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (text, days) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(days); expanded = false })
-            }
-        }
     }
 }

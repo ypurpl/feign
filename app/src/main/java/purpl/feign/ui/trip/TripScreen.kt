@@ -37,6 +37,7 @@ import purpl.feign.core.engine.MockMode
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
 import purpl.feign.ui.components.LatLonField
+import purpl.feign.ui.components.RadioOptionDialog
 import purpl.feign.ui.components.parseLatLon
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,29 +137,27 @@ private fun tripError(startOk: Boolean, endOk: Boolean, startChoice: String, end
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Boolean, onSelect: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = when (selected) {
-                "current" -> if (hasCurrent) "Current position" else "Current (unmocked) position"
-                "custom" -> "Custom Lat, LON"
-                else -> selected
-            },
-            onValueChange = {},
-            readOnly = true,
-            label = { Text("Choose") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(if (hasCurrent) "Current position" else "Current (unmocked) position") },
-                onClick = { onSelect("current"); expanded = false },
-            )
-            DropdownMenuItem(text = { Text("Custom Lat, LON") }, onClick = { onSelect("custom"); expanded = false })
-            labels.forEach { l ->
-                DropdownMenuItem(text = { Text(l) }, onClick = { onSelect(l); expanded = false })
-            }
+    var open by remember { mutableStateOf(false) }
+    val shown = when (selected) {
+        "current" -> if (hasCurrent) "Current position" else "Current (unmocked) position"
+        "custom" -> "Custom Lat, LON"
+        else -> selected
+    }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Choose: $shown")
+    }
+    if (open) {
+        val options = buildList {
+            add((if (hasCurrent) "Current position" else "Current (unmocked) position") to "current")
+            add("Custom Lat, LON" to "custom")
+            labels.forEach { add(it to it) }
         }
+        RadioOptionDialog(
+            title = "Choose",
+            options = options,
+            selected = { it == selected },
+            onSelect = { onSelect(it); open = false },
+            onDismiss = { open = false },
+        )
     }
 }
