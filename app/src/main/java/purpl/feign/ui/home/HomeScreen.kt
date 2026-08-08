@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLocation
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -319,7 +320,7 @@ private fun FavouritesEditor(
                     }
                 }
                 Icon(
-                    Icons.Filled.Edit,
+                    Icons.Filled.Menu,
                     contentDescription = "Drag to reorder",
                     modifier = Modifier.detectReorder(reorderState),
                 )
