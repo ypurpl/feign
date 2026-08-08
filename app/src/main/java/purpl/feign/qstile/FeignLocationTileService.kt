@@ -11,8 +11,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import purpl.feign.R
+import purpl.feign.data.model.GeoPoint
+import purpl.feign.data.settings.SettingsRepository
 import purpl.feign.core.engine.MockEngine
 import purpl.feign.core.engine.MockMode
 import purpl.feign.ui.qsdialog.FavouritesTileActivity
@@ -27,6 +30,7 @@ import javax.inject.Inject
 class FeignLocationTileService : TileService() {
 
     @Inject lateinit var engine: MockEngine
+    @Inject lateinit var settings: SettingsRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var listeningJob: kotlinx.coroutines.Job? = null
@@ -51,11 +55,18 @@ class FeignLocationTileService : TileService() {
         val state = engine.state.value
         if (state.mode != MockMode.IDLE) {
             engine.stop()
-        } else if (state.fixed != null || state.current != null) {
-            engine.startFixed(state.fixed ?: state.current!!)
-        } else {
-            // No position known yet → open favourites menu.
-            startActivityAndCollapse(PendingIntent.getActivity(this, 0, Intent(this, FavouritesTileActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            return
+        }
+        scope.launch {
+            val prefs = settings.settings.first()
+            val lat = prefs.lastLat; val lng = prefs.lastLng
+            if (lat != null && lng != null) {
+                // Start mocking at the last-used location — no app UI shown.
+                engine.startFixed(GeoPoint(lat, lng))
+            } else {
+                // No last-used location → open the favourites menu.
+                startActivityAndCollapse(PendingIntent.getActivity(this@FeignLocationTileService, 0, Intent(this@FeignLocationTileService, FavouritesTileActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            }
         }
     }
 
