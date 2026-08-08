@@ -20,10 +20,12 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -190,39 +192,46 @@ private fun NumericSetting(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = current.name, onValueChange = {}, readOnly = true,
-            label = { Text("Theme") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Theme: ${current.name}")
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("Theme") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ThemeMode.entries.forEach { m ->
+                        TextButton(onClick = { onSelect(m); open = false }, modifier = Modifier.fillMaxWidth()) { Text(m.name) }
+                    }
+                }
+            },
+            confirmButton = {},
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            ThemeMode.entries.forEach { mode ->
-                DropdownMenuItem(text = { Text(mode.name) }, onClick = { onSelect(mode); expanded = false })
-            }
-        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BackupIntervalPicker(currentDays: Int, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
     val options = listOf("Off" to 0, "Daily" to 1, "Every 3 days" to 3, "Weekly" to 7, "Monthly" to 30)
     val label = options.firstOrNull { it.second == currentDays }?.first ?: "Every $currentDays days"
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = label, onValueChange = {}, readOnly = true,
-            label = { Text("Auto-backup") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Auto-backup: $label")
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("Auto-backup") },
+            text = {
+                Column {
+                    options.forEach { (text, days) ->
+                        TextButton(onClick = { onSelect(days); open = false }, modifier = Modifier.fillMaxWidth()) { Text(text) }
+                    }
+                }
+            },
+            confirmButton = {},
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (text, days) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { onSelect(days); expanded = false })
-            }
-        }
     }
 }
