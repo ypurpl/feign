@@ -39,6 +39,7 @@ import purpl.feign.core.engine.MockMode
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
 import purpl.feign.ui.components.LatLonField
+import purpl.feign.ui.components.OptionSheet
 import purpl.feign.ui.components.parseLatLon
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -148,21 +149,17 @@ private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Bool
         Text("Choose: $shown")
     }
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Choose") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TextButton(onClick = { onSelect("current"); open = false }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (hasCurrent) "Current position" else "Current (unmocked) position")
-                    }
-                    TextButton(onClick = { onSelect("custom"); open = false }, modifier = Modifier.fillMaxWidth()) { Text("Custom Lat, LON") }
-                    labels.forEach { l ->
-                        TextButton(onClick = { onSelect(l); open = false }, modifier = Modifier.fillMaxWidth()) { Text(l) }
-                    }
-                }
-            },
-            confirmButton = {},
+        val options = buildList {
+            add((if (hasCurrent) "Current position" else "Current (unmocked) position") to "current")
+            add("Custom Lat, LON" to "custom")
+            labels.forEach { add(it to it) }
+        }
+        OptionSheet(
+            title = "Choose",
+            options = options,
+            selected = { it == selected },
+            onSelect = { onSelect(it); open = false },
+            onDismiss = { open = false },
         )
     }
 }

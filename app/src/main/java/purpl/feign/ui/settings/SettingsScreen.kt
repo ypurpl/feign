@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import android.provider.DocumentsContract
 import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import purpl.feign.ui.components.OptionSheet
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.ui.AppViewModel
 import kotlin.math.roundToInt
@@ -197,17 +198,12 @@ private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
         Text("Theme: ${current.name}")
     }
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Theme") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    ThemeMode.entries.forEach { m ->
-                        TextButton(onClick = { onSelect(m); open = false }, modifier = Modifier.fillMaxWidth()) { Text(m.name) }
-                    }
-                }
-            },
-            confirmButton = {},
+        OptionSheet(
+            title = "Theme",
+            options = ThemeMode.entries.map { it.name to it },
+            selected = { it == current },
+            onSelect = { onSelect(it); open = false },
+            onDismiss = { open = false },
         )
     }
 }
@@ -221,17 +217,12 @@ private fun BackupIntervalPicker(currentDays: Int, onSelect: (Int) -> Unit) {
         Text("Auto-backup: $label")
     }
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Auto-backup") },
-            text = {
-                Column {
-                    options.forEach { (text, days) ->
-                        TextButton(onClick = { onSelect(days); open = false }, modifier = Modifier.fillMaxWidth()) { Text(text) }
-                    }
-                }
-            },
-            confirmButton = {},
+        OptionSheet(
+            title = "Auto-backup",
+            options = options,
+            selected = { it == currentDays },
+            onSelect = { onSelect(it); open = false },
+            onDismiss = { open = false },
         )
     }
 }
