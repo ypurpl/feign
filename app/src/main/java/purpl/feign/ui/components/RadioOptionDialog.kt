@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun <T> RadioOptionDialog(
-    title: String,
+    title: String?,
     options: List<Pair<String, T>>,
     selected: (T) -> Boolean,
     onSelect: (T) -> Unit,
@@ -30,7 +30,7 @@ fun <T> RadioOptionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = title?.let { { Text(it) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 options.forEach { (label, value) ->

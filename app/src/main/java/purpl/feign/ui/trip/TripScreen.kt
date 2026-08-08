@@ -144,7 +144,7 @@ private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Bool
         else -> selected
     }
     OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("Choose: $shown")
+        Text(shown)
     }
     if (open) {
         val options = buildList {
@@ -153,7 +153,7 @@ private fun PointPicker(selected: String, labels: List<String>, hasCurrent: Bool
             labels.forEach { add(it to it) }
         }
         RadioOptionDialog(
-            title = "Choose",
+            title = null,
             options = options,
             selected = { it == selected },
             onSelect = { onSelect(it); open = false },
