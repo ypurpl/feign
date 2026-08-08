@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.AddLocation
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -107,8 +108,8 @@ fun HomeScreen(viewModel: AppViewModel) {
             ) {
                 Text(if (state.mode == MockMode.IDLE) "Start" else "Stop")
             }
-            OutlinedButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
-                Text("Open in maps")
+            IconButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
+                Icon(Icons.Filled.Visibility, contentDescription = "Open in maps")
             }
         }
 

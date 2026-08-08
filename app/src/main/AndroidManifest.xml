@@ -77,7 +77,7 @@
             android:name=".ui.qsdialog.FavouritesTileActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Feign.Dialog">
+            android:theme="@style/Theme.Feign.Sheet">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />

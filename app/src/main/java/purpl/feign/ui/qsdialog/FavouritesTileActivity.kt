@@ -3,17 +3,20 @@ package purpl.feign.ui.qsdialog
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddLocation
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,8 +42,8 @@ import purpl.feign.ui.theme.FeignTheme
 import javax.inject.Inject
 
 /**
- * The "hold the mock-location tile → menu": a compact dialog with the last-used
- * position on top, then the top 3 favourites (+ "show more"). Tap = set + start.
+ * Hold-the-tile popup: full opaque surface (no app behind it), M3 Expressive styled.
+ * Last-used on top, then top 3 favourites + "show more". Tap = set + start.
  */
 @AndroidEntryPoint
 class FavouritesTileActivity : ComponentActivity() {
@@ -52,7 +56,7 @@ class FavouritesTileActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FeignTheme(ThemeMode.SYSTEM) {
-                Surface {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     var bookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
                     var lastUsed by remember { mutableStateOf<GeoPoint?>(null) }
                     var expanded by remember { mutableStateOf(false) }
@@ -66,26 +70,36 @@ class FavouritesTileActivity : ComponentActivity() {
                     }
 
                     Column(
-                        Modifier.fillMaxWidth().wrapContentHeight().verticalScroll(rememberScrollState()).padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Text(
+                            "Favourites",
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+
                         lastUsed?.let { p ->
-                            MenuRow("Last used", "${p.lat}, ${p.lng}", highlight = true) {
-                                engine.startFixed(p); finish()
-                            }
+                            FavouriteCard(
+                                title = "Last used",
+                                subtitle = "${p.lat}, ${p.lng}",
+                                highlighted = true,
+                            ) { engine.startFixed(p); finish() }
                         }
+
                         val visible = if (expanded) bookmarks else bookmarks.take(3)
                         visible.forEach { b ->
-                            MenuRow(b.label, "${b.lat}, ${b.lng}") {
+                            FavouriteCard(title = b.label, subtitle = "${b.lat}, ${b.lng}") {
                                 engine.startFixed(GeoPoint(b.lat, b.lng)); finish()
                             }
                         }
+
                         if (bookmarks.size > 3) {
                             TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (expanded) "Show less" else "Show more (${bookmarks.size})")
                             }
                         } else if (bookmarks.isEmpty() && lastUsed == null) {
-                            Text("No favourites or history yet.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
+                            Text("No favourites yet.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(8.dp))
                         }
                     }
                 }
@@ -95,15 +109,23 @@ class FavouritesTileActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MenuRow(title: String, subtitle: String, highlight: Boolean = false, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth()
-            .then(if (highlight) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+private fun FavouriteCard(title: String, subtitle: String, highlighted: Boolean = false, onClick: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Filled.AddLocation, contentDescription = null,
+                tint = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
-    HorizontalDivider()
 }
