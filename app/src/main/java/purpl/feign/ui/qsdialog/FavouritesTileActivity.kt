@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,7 +57,11 @@ class FavouritesTileActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FeignTheme(ThemeMode.SYSTEM) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(
+                    modifier = Modifier.padding(16.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
                     var bookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
                     var lastUsed by remember { mutableStateOf<GeoPoint?>(null) }
                     var expanded by remember { mutableStateOf(false) }
@@ -70,7 +75,7 @@ class FavouritesTileActivity : ComponentActivity() {
                     }
 
                     Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
