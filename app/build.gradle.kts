@@ -25,6 +25,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Sign release with the debug keystore for local install/testing of a
+            // fully-optimized (R8) build. Replace with a real signing config for release.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

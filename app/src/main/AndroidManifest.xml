@@ -16,7 +16,7 @@
          A development/signature permission (not runtime-granted); required for the
          app to appear in the mock-location picker so the mock API will accept it. -->
     <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION"
-        tools:ignore="ProtectedPermissions" />
+        tools:ignore="MockLocation,ProtectedPermissions" />
 
     <application
         android:name=".FeignApp"
@@ -103,6 +103,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="mocks the device GPS/network location for testing via the developer mock-location setting" />
         </service>
+
+        <!-- On-demand WorkManager (we provide the config in FeignApp): drop the auto-initializer. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="remove" />
 
         <!-- Homescreen widget (Glance). -->
         <receiver
