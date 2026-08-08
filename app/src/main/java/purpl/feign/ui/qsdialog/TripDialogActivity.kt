@@ -36,7 +36,7 @@ import purpl.feign.core.engine.MockMode
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.bookmarks.BookmarksRepository
 import purpl.feign.data.model.GeoPoint
-import purpl.feign.data.settings.AppSettings
+import purpl.feign.data.settings.ThemeMode
 import purpl.feign.ui.theme.FeignTheme
 import javax.inject.Inject
 
@@ -52,7 +52,7 @@ class TripDialogActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            FeignTheme(AppSettings()) {
+            FeignTheme(ThemeMode.SYSTEM) {
                 Surface {
                     TripDialogContent(engine, repository, onClose = { finish() })
                 }

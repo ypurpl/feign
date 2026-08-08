@@ -32,7 +32,7 @@ import purpl.feign.core.engine.MockEngine
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.bookmarks.BookmarksRepository
 import purpl.feign.data.model.GeoPoint
-import purpl.feign.data.settings.AppSettings
+import purpl.feign.data.settings.ThemeMode
 import purpl.feign.data.settings.SettingsRepository
 import purpl.feign.ui.theme.FeignTheme
 import javax.inject.Inject
@@ -51,7 +51,7 @@ class FavouritesTileActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            FeignTheme(AppSettings()) {
+            FeignTheme(ThemeMode.SYSTEM) {
                 Surface {
                     var bookmarks by remember { mutableStateOf<List<Bookmark>>(emptyList()) }
                     var lastUsed by remember { mutableStateOf<GeoPoint?>(null) }

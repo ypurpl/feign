@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
@@ -47,6 +48,10 @@ class AppViewModel @Inject constructor(
     val engineState: StateFlow<MockUiState> = engine.state
     val settings: StateFlow<AppSettings> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
+    // Theme reacts only to themeMode changes — not to every other setting write.
+    val themeMode: StateFlow<ThemeMode> =
+        settingsRepository.settings.map { it.themeMode }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
     val bookmarks: StateFlow<List<Bookmark>> =
         bookmarksRepository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

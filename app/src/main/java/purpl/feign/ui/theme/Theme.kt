@@ -21,7 +21,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import purpl.feign.data.settings.AppSettings
 import purpl.feign.data.settings.ThemeMode
 
 private val LightFallback = lightColorScheme(tertiary = Color(0xFFFF5C8A))
@@ -53,8 +52,8 @@ private val ExpressiveTypography = Typography(
 )
 
 @Composable
-fun FeignTheme(settings: AppSettings, content: @Composable () -> Unit) {
-    val dark = when (settings.themeMode) {
+fun FeignTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
+    val dark = when (themeMode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
