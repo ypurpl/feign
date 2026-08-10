@@ -1,14 +1,20 @@
 package purpl.feign.ui.components
 
-import android.content.Context
-import android.widget.Toast
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.Composable
 
-/** Long-pressing an icon-only button shows its description as a Toast hint. */
-fun Modifier.longPressHint(context: Context, description: String?): Modifier =
-    if (description.isNullOrBlank()) this
-    else this.pointerInput(description) {
-        detectTapGestures(onLongPress = { Toast.makeText(context, description, Toast.LENGTH_SHORT).show() })
-    }
+/** Real M3 tooltip on long-press (per M3 icon-button guidance). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LongPressTooltip(description: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(description) } },
+        state = rememberTooltipState(),
+    ) { content() }
+}

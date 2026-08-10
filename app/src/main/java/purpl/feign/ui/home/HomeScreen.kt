@@ -46,8 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import purpl.feign.ui.components.longPressHint
+import purpl.feign.ui.components.LongPressTooltip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
@@ -69,7 +68,6 @@ fun HomeScreen(viewModel: AppViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val latLng by viewModel.latLngInput.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     var pendingMessage by remember { mutableStateOf<String?>(null) }
     var showFavs by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Bookmark?>(null) }
@@ -112,7 +110,9 @@ fun HomeScreen(viewModel: AppViewModel) {
                 Text(if (state.mode == MockMode.IDLE) "Start" else "Stop")
             }
             IconButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
-                Icon(Icons.Filled.Visibility, contentDescription = "Open in maps", modifier = Modifier.longPressHint(context, "Open in maps"))
+                LongPressTooltip("Open in maps") {
+                Icon(Icons.Filled.Visibility, contentDescription = "Open in maps")
+                }
             }
         }
 
@@ -205,7 +205,6 @@ private fun FavouritesCard(
     onDeleteMany: (List<Long>) -> Unit,
     onReorder: (List<Long>) -> Unit,
 ) {
-    val context = LocalContext.current
     var editMode by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<Long>() }
     var confirmIds by remember { mutableStateOf<List<Long>?>(null) }
@@ -215,11 +214,17 @@ private fun FavouritesCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Favourites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 FilledTonalIconButton(onClick = { editMode = !editMode; selected.clear() }) {
-                    Icon(Icons.Filled.Edit, contentDescription = if (editMode) "Done" else "Edit", modifier = Modifier.longPressHint(context, "Edit favourites"))
+                    LongPressTooltip("Edit favourites") {
+                    Icon(Icons.Filled.Edit, contentDescription = if (editMode) "Done" else "Edit")
+                    }
                 }
-                FilledTonalIconButton(onClick = onAddManual) { Icon(Icons.Filled.Add, contentDescription = "Add", modifier = Modifier.longPressHint(context, "Add favourite")) }
+                LongPressTooltip("Add favourite") {
+                FilledTonalIconButton(onClick = onAddManual) { Icon(Icons.Filled.Add, contentDescription = "Add") }
+                }
                 FilledTonalIconButton(onClick = onAddCurrent, enabled = canAddCurrent) {
-                    Icon(Icons.Filled.AddLocation, contentDescription = "Add current", modifier = Modifier.longPressHint(context, "Add current position"))
+                    LongPressTooltip("Add current position") {
+                    Icon(Icons.Filled.AddLocation, contentDescription = "Add current")
+                    }
                 }
             }
 
