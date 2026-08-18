@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "purpl.feign"
-        minSdk = 33
+        minSdk = 31
         targetSdk = 36
         versionCode = 1
         versionName = "0.0.1"

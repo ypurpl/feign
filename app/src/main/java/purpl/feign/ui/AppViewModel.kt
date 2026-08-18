@@ -212,6 +212,21 @@ class AppViewModel @Inject constructor(
         }
     }
     fun clearBackupMessage() { backupMessage.value = null }
+
+    /** Lists available backup files. */
+    suspend fun listBackups(): List<BackupManager.BackupInfo> = backupManager.listBackups()
+
+    /** Restores from a selected backup. */
+    fun restoreFromBackup(backupId: String) {
+        viewModelScope.launch {
+            val result = backupManager.restoreFromBackup(backupId)
+            backupMessage.value = result.fold(
+                onSuccess = { count -> "Restored $count bookmarks." },
+                onFailure = { e -> "Restore failed: ${e.message}" }
+            )
+        }
+    }
+
     fun persistTripStart(s: String) = viewModelScope.launch { settingsRepository.setTripStart(s) }
     fun persistTripEnd(s: String) = viewModelScope.launch { settingsRepository.setTripEnd(s) }
     fun persistTripDuration(sec: String) = viewModelScope.launch { settingsRepository.setTripDuration(sec.toIntOrNull() ?: 60) }

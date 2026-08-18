@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.ui.AppViewModel
 import purpl.feign.ui.components.RadioOptionDialog
+import purpl.feign.data.backup.BackupManager
 import kotlin.math.roundToInt
 import java.text.DateFormat
 import java.util.Date
@@ -116,6 +117,9 @@ fun SettingsScreen(viewModel: AppViewModel) {
         settings.backupFolderUri?.let { Text("Folder: ${compactPath(it)}", style = MaterialTheme.typography.bodySmall) }
         backupMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         Text(lastBackup(settings.lastBackupAtMs), style = MaterialTheme.typography.bodySmall)
+        if (settings.backupFolderUri != null) {
+            RestoreBackupSection(viewModel)
+        }
     }
 }
 
@@ -203,6 +207,23 @@ private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
             onSelect = { onSelect(it); open = false },
             onDismiss = { open = false },
         )
+    }
+}
+
+@Composable
+private fun RestoreBackupSection(viewModel: AppViewModel) {
+    val backups = remember { mutableStateOf<List<BackupManager.BackupInfo>>(emptyList()) }
+    LaunchedEffect(Unit) { backups.value = viewModel.listBackups() }
+
+    backups.value.takeIf { it.isNotEmpty() }?.let { list ->
+        SectionTitle("Restore from Backup")
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            for (backup in list) {
+                OutlinedButton(onClick = { viewModel.restoreFromBackup(backup.id) }, Modifier.fillMaxWidth()) {
+                    Text("Restore: ${backup.name}")
+                }
+            }
+        }
     }
 }
 
