@@ -15,19 +15,32 @@ android {
         minSdk = 33
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        // F-Droid reproducible: no default keystore. Sign release ONLY when a keystore is
+        // supplied via env (CI secrets); otherwise the APK stays unsigned so F-Droid can
+        // rebuild + sign it reproducibly.
+        val keyPath = System.getenv("SIGNING_KEYSTORE_PATH")
+        if (!keyPath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keyPath)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD") ?: ""
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // Sign release with the debug keystore for local install/testing of a
-            // fully-optimized (R8) build. Replace with a real signing config for release.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
