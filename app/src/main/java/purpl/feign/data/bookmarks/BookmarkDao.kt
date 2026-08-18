@@ -42,4 +42,7 @@ interface BookmarkDao {
 
     @Query("UPDATE bookmarks SET sort_order = :order WHERE id = :id")
     suspend fun updateOrder(id: Long, order: Int)
+
+    @Query("SELECT 1 FROM bookmarks WHERE lat = :lat AND lng = :lng LIMIT 1")
+    suspend fun existsAt(lat: Double, lng: Double): Boolean
 }

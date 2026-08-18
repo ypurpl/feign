@@ -89,4 +89,7 @@ class BookmarksRepository @Inject constructor(private val dao: BookmarkDao) {
         }
         return count
     }
+
+    /** True if a bookmark already exists at the given coordinates (within ~1m). */
+    suspend fun hasAt(lat: Double, lng: Double): Boolean = dao.existsAt(lat, lng)
 }

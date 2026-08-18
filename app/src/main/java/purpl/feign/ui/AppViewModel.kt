@@ -67,6 +67,8 @@ class AppViewModel @Inject constructor(
     val overlayRequest: SharedFlow<Unit> = _overlayRequest.asSharedFlow()
     private val _notifRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val notifRequest: SharedFlow<Unit> = _notifRequest.asSharedFlow()
+    private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val toast: SharedFlow<String> = _toast.asSharedFlow()
 
     private var pendingAction: (() -> Unit)? = null
 
@@ -160,6 +162,10 @@ class AppViewModel @Inject constructor(
     fun addCurrentToFavourites() {
         val p = engine.state.value.fixed ?: engine.state.value.current ?: return
         viewModelScope.launch {
+            if (bookmarksRepository.hasAt(p.lat, p.lng)) {
+                _toast.tryEmit("Favourite already exists at this location")
+                return@launch
+            }
             bookmarksRepository.upsert(Bookmark(label = "Current position", lat = p.lat, lng = p.lng))
         }
     }
@@ -226,6 +232,8 @@ class AppViewModel @Inject constructor(
             )
         }
     }
+
+    suspend fun bookmarkExistsAt(lat: Double, lng: Double): Boolean = bookmarksRepository.hasAt(lat, lng)
 
     fun persistTripStart(s: String) = viewModelScope.launch { settingsRepository.setTripStart(s) }
     fun persistTripEnd(s: String) = viewModelScope.launch { settingsRepository.setTripEnd(s) }

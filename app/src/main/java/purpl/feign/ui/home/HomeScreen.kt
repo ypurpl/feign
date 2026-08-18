@@ -46,6 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.collectLatest
 import purpl.feign.ui.components.LongPressTooltip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,10 +82,12 @@ fun HomeScreen(viewModel: AppViewModel) {
         else bookmarks.firstOrNull { abs(it.lat - p.lat) < 1e-6 && abs(it.lng - p.lng) < 1e-6 }?.label
     }
 
+    val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.geoNotice.collectLatest { notice ->
             if (notice != null) { pendingMessage = notice; viewModel.clearGeoNotice() }
         }
+        viewModel.toast.collectLatest { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
     }
 
     Column(
@@ -154,7 +159,11 @@ fun HomeScreen(viewModel: AppViewModel) {
             AddFavouriteDialog(
                 onDismiss = { showAddFav = false },
                 onSave = { label, point ->
-                    viewModel.addBookmark(label, point)
+                    if (bookmarks.any { abs(it.lat - point.lat) < 1e-6 && abs(it.lng - point.lng) < 1e-6 }) {
+                        Toast.makeText(context, "Favourite already exists at this location", Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.addBookmark(label, point)
+                    }
                     showAddFav = false
                 },
             )
@@ -294,7 +303,7 @@ private fun FavouritesEditor(
     onReorder: (List<Long>) -> Unit,
 ) {
     val local = remember { mutableStateListOf<Bookmark>() }
-    LaunchedEffect(bookmarks) { if (local.isEmpty()) local.addAll(bookmarks) }
+    LaunchedEffect(bookmarks) { local.clear(); local.addAll(bookmarks) }
 
     val listState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(
