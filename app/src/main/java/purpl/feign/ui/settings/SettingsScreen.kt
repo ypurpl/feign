@@ -1,9 +1,11 @@
 package purpl.feign.ui.settings
 
-import android.net.Uri
 import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,21 +15,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,23 +42,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import android.provider.DocumentsContract
-import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import purpl.feign.BuildConfig
+import purpl.feign.data.backup.BackupManager
+import purpl.feign.data.settings.AppSettings
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.ui.AppViewModel
-import purpl.feign.ui.components.RadioOptionDialog
-import purpl.feign.data.backup.BackupManager
-import kotlin.math.roundToInt
+import purpl.feign.ui.components.LocalFeignSnackbar
+import purpl.feign.ui.components.OptionPickerField
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(viewModel: AppViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val backupMsg by viewModel.backupMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    LaunchedEffect(backupMsg) { if (backupMsg != null) { delay(2500); viewModel.clearBackupMessage() } }
+    val snackbar = LocalFeignSnackbar.current
+
+    LaunchedEffect(backupMsg) {
+        val msg = backupMsg
+        if (msg != null) {
+            snackbar.showSnackbar(msg)
+            viewModel.clearBackupMessage()
+        }
+    }
 
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
@@ -69,8 +83,10 @@ fun SettingsScreen(viewModel: AppViewModel) {
         viewModel.setBackupFolderWithProbe(uri.toString())
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
-
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Arrangement.spacedBy(16.dp),
+    ) {
         SectionTitle("Theme")
         ThemePicker(settings.themeMode, viewModel::setThemeMode)
 
@@ -97,29 +113,18 @@ fun SettingsScreen(viewModel: AppViewModel) {
 
         HorizontalDivider()
         SectionTitle("Backup")
-        BackupIntervalPicker(settings.backupIntervalDays) { viewModel.setBackupIntervalDays(it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
-                )
-                folderLauncher.launch(intent)
-            }, modifier = Modifier.weight(1f)) {
-                Text("Folder")
-            }
-            Button(onClick = { viewModel.backupNow() }, enabled = settings.backupFolderUri != null, modifier = Modifier.weight(1f)) {
-                Text("Backup now")
-            }
-        }
-        settings.backupFolderUri?.let { Text("Folder: ${compactPath(it)}", style = MaterialTheme.typography.bodySmall) }
-        backupMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-        Text(lastBackup(settings.lastBackupAtMs), style = MaterialTheme.typography.bodySmall)
-        if (settings.backupFolderUri != null) {
-            RestoreBackupSection(viewModel)
-        }
+        BackupSection(viewModel, settings, folderLauncher)
+
+        HorizontalDivider()
+        SectionTitle("About")
+        Text(
+            "Feign — privacy-first mock location for testing. No INTERNET permission, no telemetry.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -138,13 +143,12 @@ private fun SectionTitle(text: String) {
 
 @Composable
 private fun SettingSwitch(label: String, checked: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f)) {
-            Text(label)
-            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
+    ListItem(
+        headlineContent = { Text(label) },
+        supportingContent = hint?.let { { Text(it, style = MaterialTheme.typography.bodySmall) } },
+        trailingContent = { Switch(checked = checked, onCheckedChange = onChange) },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 // Numeric text entry (precise) + coarse discrete slider persisting only on release + Reset.
@@ -191,57 +195,98 @@ private fun NumericSetting(
     }
 }
 
-
-@OptIn(ExperimentalMaterial3Api::class)
+/** Canonical three-way choice → expressive segmented button. */
 @Composable
 private fun ThemePicker(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("Theme: ${current.name}")
-    }
-    if (open) {
-        RadioOptionDialog(
-            title = "Theme",
-            options = ThemeMode.entries.map { it.name to it },
-            selected = { it == current },
-            onSelect = { onSelect(it); open = false },
-            onDismiss = { open = false },
-        )
-    }
-}
-
-@Composable
-private fun RestoreBackupSection(viewModel: AppViewModel) {
-    val backups = remember { mutableStateOf<List<BackupManager.BackupInfo>>(emptyList()) }
-    LaunchedEffect(Unit) { backups.value = viewModel.listBackups() }
-
-    backups.value.takeIf { it.isNotEmpty() }?.let { list ->
-        SectionTitle("Restore from Backup")
-        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            for (backup in list) {
-                OutlinedButton(onClick = { viewModel.restoreFromBackup(backup.id) }, Modifier.fillMaxWidth()) {
-                    Text("Restore: ${backup.name}")
-                }
-            }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        ThemeMode.entries.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = mode == current,
+                onClick = { onSelect(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
+                label = { Text(mode.label) },
+            )
         }
     }
 }
 
+/** Folder picker + backup-now + restore list, all under one section. */
 @Composable
-private fun BackupIntervalPicker(currentDays: Int, onSelect: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val options = listOf("Off" to 0, "Daily" to 1, "Every 3 days" to 3, "Weekly" to 7, "Monthly" to 30)
-    val label = options.firstOrNull { it.second == currentDays }?.first ?: "Every $currentDays days"
-    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("Auto-backup: $label")
+private fun BackupSection(
+    viewModel: AppViewModel,
+    settings: AppSettings,
+    folderLauncher: androidx.activity.result.ActivityResultLauncher<Intent>,
+) {
+    val intervalOptions = listOf("Off" to 0, "Daily" to 1, "Every 3 days" to 3, "Weekly" to 7, "Monthly" to 30)
+    val intervalLabel = intervalOptions.firstOrNull { it.second == settings.backupIntervalDays }?.first
+        ?: "Every ${settings.backupIntervalDays} days"
+
+    OptionPickerField(
+        label = "Auto-backup",
+        value = intervalLabel,
+        options = intervalOptions,
+        selected = { days -> days == settings.backupIntervalDays },
+        onSelect = { viewModel.setBackupIntervalDays(it) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+            onClick = {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                )
+                folderLauncher.launch(intent)
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            Text("Folder")
+        }
+        Button(
+            onClick = { viewModel.backupNow() },
+            enabled = settings.backupFolderUri != null,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text("Backup now")
+        }
     }
-    if (open) {
-        RadioOptionDialog(
-            title = "Auto-backup",
-            options = options,
-            selected = { it == currentDays },
-            onSelect = { onSelect(it); open = false },
-            onDismiss = { open = false },
-        )
+
+    settings.backupFolderUri?.let {
+        Text("Folder: ${compactPath(it)}", style = MaterialTheme.typography.bodySmall)
+    }
+    Text(lastBackup(settings.lastBackupAtMs), style = MaterialTheme.typography.bodySmall)
+
+    if (settings.backupFolderUri != null) {
+        RestoreSection(viewModel)
+    }
+}
+
+/** Lists available backups; each row restores. */
+@Composable
+private fun RestoreSection(viewModel: AppViewModel) {
+    val backups = remember { mutableStateOf<List<BackupManager.BackupInfo>>(emptyList()) }
+    LaunchedEffect(Unit) { backups.value = viewModel.listBackups() }
+
+    backups.value.takeIf { it.isNotEmpty() }?.let { list ->
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Restore from backup", style = MaterialTheme.typography.titleMedium)
+            list.forEach { backup ->
+                ListItem(
+                    leadingContent = { Icon(Icons.Rounded.Restore, contentDescription = null) },
+                    headlineContent = { Text(backup.name) },
+                    supportingContent = {
+                        Text(
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(backup.lastModified)),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    },
+                    trailingContent = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth().clickable { viewModel.restoreFromBackup(backup.id) },
+                )
+            }
+        }
     }
 }

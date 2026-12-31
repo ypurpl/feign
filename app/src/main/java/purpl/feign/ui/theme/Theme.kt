@@ -9,22 +9,15 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.expressiveLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import purpl.feign.data.settings.ThemeMode
-
-private val LightFallback = lightColorScheme(tertiary = Color(0xFFFF5C8A))
-private val DarkFallback = darkColorScheme(tertiary = Color(0xFFFFB1C9))
 
 // Expressive shapes: large, soft, playful mixed radii.
 private val ExpressiveShapes = Shapes(
@@ -51,6 +44,14 @@ private val ExpressiveTypography = Typography(
     bodySmall = TextStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
 )
 
+/**
+ * Feign's Material 3 Expressive theme.
+ *
+ * Color is fully dynamic (wallpaper-derived): minSdk is 31, so every supported
+ * device provides it — no static fallback scheme. Expressive shapes, typography
+ * and motion come from [MaterialExpressiveTheme], which the M3 components in
+ * this app consult for their expressive variants.
+ */
 @Composable
 fun FeignTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
     val dark = when (themeMode) {
@@ -59,9 +60,7 @@ fun FeignTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val context = LocalContext.current
-    val colors = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (dark) DarkFallback else expressiveLightColorScheme()
+    val colors = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 
     MaterialExpressiveTheme(
         colorScheme = colors,

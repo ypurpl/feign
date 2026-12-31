@@ -42,6 +42,33 @@ WorkManager, Coroutines.
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Versioning & releases
+
+The app version has a **single source of truth** — `gradle/libs.versions.toml`:
+
+```toml
+[versions]
+appVersionCode = "2"
+appVersionName = "0.1.0"
+```
+
+`app/build.gradle.kts` applies both values (`versionCode` / `versionName`), the
+running app shows them under **Settings → About** (via `BuildConfig`), and
+`AndroidManifest.xml` documents the arrangement (the legacy
+`android:versionName` / `android:versionCode` manifest attributes are no-ops —
+AGP owns them).
+
+**To release:** bump `appVersionCode` (always) and `appVersionName` (per
+release), commit, and push to `main`. GitHub Actions then:
+
+1. detects the change (diffs the version catalog against the previous commit),
+2. builds the release APKs — unsigned (the F-Droid reproducible artifact) and,
+   when the `SIGNING_*` repo secrets are set, signed,
+3. cuts a GitHub release tagged `v<appVersionName>+<appVersionCode>` with both APKs.
+
+Pushing a `v*` tag manually releases that tag as-is. Every push to `main` also
+uploads a versioned debug artifact (`feign-debug-<name>+<code>`).
+
 ## Usage
 
 1. **Developer options → Select mock location app → Feign** (required for the mock API).

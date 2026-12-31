@@ -15,12 +15,11 @@ import javax.inject.Singleton
 
 private val Context.dataStore by preferencesDataStore(name = "feign_settings")
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
 /** User-tunable behavior, persisted via DataStore Preferences. */
 data class AppSettings(
     val updateFrequencyMs: Long = 1_000L,
-    val sessionDurationSec: Long = 0L, // 0 = indefinite
     val joystickStepDegrees: Double = 0.00045, // 50 m
     val continueAfterTrip: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -40,6 +39,8 @@ data class AppSettings(
     val tripStart: String? = null,
     val tripEnd: String? = null,
     val tripDurationSec: Int = 60,
+    // Favourites sort order (FavouritesSortMode name); persisted so the list survives restarts.
+    val favouritesSortMode: String = "CUSTOM",
 )
 
 @Singleton
@@ -47,7 +48,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     private object Keys {
         val UPDATE_FREQ = longPreferencesKey("update_frequency_ms")
-        val SESSION_DURATION = longPreferencesKey("session_duration_sec")
         val JOYSTICK_STEP = stringPreferencesKey("joystick_step_degrees")
         val CONTINUE_AFTER_TRIP = booleanPreferencesKey("continue_after_trip")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -64,12 +64,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val TRIP_START = stringPreferencesKey("trip_start")
         val TRIP_END = stringPreferencesKey("trip_end")
         val TRIP_DURATION = intPreferencesKey("trip_duration_sec")
+        val FAVOURITES_SORT_MODE = stringPreferencesKey("favourites_sort_mode")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
             updateFrequencyMs = p[Keys.UPDATE_FREQ] ?: 1_000L,
-            sessionDurationSec = p[Keys.SESSION_DURATION] ?: 0L,
             joystickStepDegrees = p[Keys.JOYSTICK_STEP]?.toDoubleOrNull() ?: 0.00045,
             continueAfterTrip = p[Keys.CONTINUE_AFTER_TRIP] ?: true,
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.THEME_MODE] ?: "SYSTEM") }
@@ -87,11 +87,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             tripStart = p[Keys.TRIP_START],
             tripEnd = p[Keys.TRIP_END],
             tripDurationSec = p[Keys.TRIP_DURATION] ?: 60,
+            favouritesSortMode = p[Keys.FAVOURITES_SORT_MODE] ?: "CUSTOM",
         )
     }
 
     suspend fun setUpdateFrequency(ms: Long) = edit { it[Keys.UPDATE_FREQ] = ms }
-    suspend fun setSessionDuration(sec: Long) = edit { it[Keys.SESSION_DURATION] = sec }
     suspend fun setJoystickStep(degrees: Double) = edit { it[Keys.JOYSTICK_STEP] = degrees.toString() }
     suspend fun setContinueAfterTrip(value: Boolean) = edit { it[Keys.CONTINUE_AFTER_TRIP] = value }
     suspend fun setThemeMode(mode: ThemeMode) = edit { it[Keys.THEME_MODE] = mode.name }
@@ -111,6 +111,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setTripStart(s: String) = edit { it[Keys.TRIP_START] = s }
     suspend fun setTripEnd(s: String) = edit { it[Keys.TRIP_END] = s }
     suspend fun setTripDuration(sec: Int) = edit { it[Keys.TRIP_DURATION] = sec }
+    suspend fun setFavouritesSortMode(mode: String) = edit { it[Keys.FAVOURITES_SORT_MODE] = mode }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit { prefs -> block(prefs) }

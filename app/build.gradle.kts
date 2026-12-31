@@ -14,8 +14,10 @@ android {
         applicationId = "purpl.feign"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.1"
+        // Single source of truth: gradle/libs.versions.toml ([versions] appVersion*).
+        // Bump there and push to main to trigger a release build (see .github/workflows/release.yml).
+        versionCode = libs.versions.appVersionCode.get().toInt()
+        versionName = libs.versions.appVersionName.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

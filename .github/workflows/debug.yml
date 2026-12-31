@@ -1,5 +1,7 @@
 name: Debug build
 
+# Debug APK on every push to main and every PR. The artifact name carries the
+# catalog version (gradle/libs.versions.toml) so builds are identifiable.
 on:
   push:
     branches: [main]
@@ -16,10 +18,17 @@ jobs:
           java-version: '21'
           cache: gradle
       - uses: gradle/actions/setup-gradle@v4
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          v() { grep -E "^$1 = " gradle/libs.versions.toml | head -1 | sed -E 's/^[^"]*"([^"]+)".*/\1/'; }
+          echo "name=$(v appVersionName)" >> "$GITHUB_OUTPUT"
+          echo "code=$(v appVersionCode)" >> "$GITHUB_OUTPUT"
       - name: Assemble debug
         run: ./gradlew --no-daemon assembleDebug
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
+          name: feign-debug-${{ steps.version.outputs.name }}+${{ steps.version.outputs.code }}
           path: app/build/outputs/apk/debug/app-debug.apk

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Dark window background for Theme.Feign* (pre-Compose first frame). -->
+    <color name="feign_window_background">#1B1B1F</color>
+</resources>

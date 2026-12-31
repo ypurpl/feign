@@ -1,4 +1,10 @@
 [versions]
+# App version — single source of truth (README → "Versioning & releases").
+# Bump both and push to main: CI detects the change, builds the release APKs and
+# cuts a GitHub release tagged v<appVersionName>+<appVersionCode>.
+appVersionCode = "2"
+appVersionName = "0.1.0"
+
 material3 = "1.4.0-alpha14"
 agp = "8.12.0"
 kotlin = "2.1.0"

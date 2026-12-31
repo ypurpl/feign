@@ -1,17 +1,20 @@
 <resources>
     <!-- Base theme for the Compose single activity. Pure platform theme (no AppCompat/MDC);
-         edge-to-edge is enabled from MainActivity via enableEdgeToEdge(). -->
+         edge-to-edge is enabled from MainActivity via enableEdgeToEdge(). The background
+         is visible only for the first frame before Compose draws — kept near-black/white
+         so neither flash reads wrong (the app's dynamic colors take over from there). -->
     <style name="Theme.Feign" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/feign_window_background</item>
     </style>
 
     <!-- Full opaque window for the Quick-Settings favourites popup (no app behind it). -->
     <style name="Theme.Feign.Sheet" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/feign_window_background</item>
         <item name="android:windowIsTranslucent">false</item>
     </style>
 
-    <!-- Dialog window used by the Quick-Settings "menu" activities (hold a tile). -->
+    <!-- Dialog window used by the Quick-Settings "menu" activities (hold a tile).
+         Transparent window background; the Surface composable draws the card. -->
     <style name="Theme.Feign.Dialog" parent="android:Theme.Material.Light.Dialog.NoActionBar">
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

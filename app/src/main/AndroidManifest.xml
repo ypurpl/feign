@@ -2,6 +2,25 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+        App version
+        ───────────
+        Single source of truth: gradle/libs.versions.toml →
+            [versions] appVersionCode / appVersionName
+        Applied by app/build.gradle.kts (versionCode / versionName) and surfaced
+        in-app under Settings → About via BuildConfig.
+
+        To release: bump both values, commit, push to main. CI
+        (.github/workflows/release.yml) diffs the catalog against the previous
+        commit; on a change it builds the release APKs — unsigned (the F-Droid
+        reproducible artifact) plus signed when the SIGNING_* secrets are set —
+        and cuts a GitHub release tagged v<appVersionName>+<appVersionCode>.
+        A manual v* tag release works the same way.
+
+        (The legacy android:versionName / android:versionCode manifest attributes
+        are no-ops — AGP writes them from the build config at manifest merge.)
+    -->
+
     <!-- No INTERNET permission, by design: Feign is fully offline. -->
 
     <!-- Foreground-service notification (Android 13+) + joystick overlay special access. -->

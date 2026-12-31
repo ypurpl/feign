@@ -1,5 +1,8 @@
 package purpl.feign.ui.home
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,13 +16,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddLocation
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddLocation
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.GpsOff
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -29,79 +37,93 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.flow.collectLatest
-import purpl.feign.ui.components.LongPressTooltip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.collectLatest
-import kotlin.math.abs
+import kotlinx.coroutines.launch
 import org.burnoutcrew.reorderable.SpringDragCancelledAnimation
 import org.burnoutcrew.reorderable.detectReorder
 import org.burnoutcrew.reorderable.rememberReorderableLazyListState
 import org.burnoutcrew.reorderable.reorderable
 import purpl.feign.core.engine.MockMode
+import purpl.feign.core.engine.MockUiState
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
+import purpl.feign.ui.FavouritesSortMode
 import purpl.feign.ui.components.LatLonField
+import purpl.feign.ui.components.LocalFeignSnackbar
+import purpl.feign.ui.components.LongPressTooltip
+import purpl.feign.ui.components.OptionPickerField
+import purpl.feign.ui.components.RadioOptionDialog
+import purpl.feign.ui.components.formatLatLon
 import purpl.feign.ui.components.parseLatLon
+import kotlin.math.abs
 
 @Composable
 fun HomeScreen(viewModel: AppViewModel) {
     val state by viewModel.engineState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val sortMode by viewModel.sortMode.collectAsStateWithLifecycle()
     val latLng by viewModel.latLngInput.collectAsStateWithLifecycle()
-    var pendingMessage by remember { mutableStateOf<String?>(null) }
-    var showFavs by remember { mutableStateOf(false) }
+    val snackbar = LocalFeignSnackbar.current
+
     var editing by remember { mutableStateOf<Bookmark?>(null) }
     var showAddFav by remember { mutableStateOf(false) }
+    var showSortDialog by remember { mutableStateOf(false) }
 
+    // Label of the bookmark matching the current fixed position, for the section title.
     val fixedName = run {
         val p = state.fixed ?: state.current
         if (p == null) null
         else bookmarks.firstOrNull { abs(it.lat - p.lat) < 1e-6 && abs(it.lng - p.lng) < 1e-6 }?.label
     }
 
-    val context = LocalContext.current
     LaunchedEffect(Unit) {
-        viewModel.geoNotice.collectLatest { notice ->
-            if (notice != null) { pendingMessage = notice; viewModel.clearGeoNotice() }
+        launch {
+            viewModel.geoNotice.collectLatest { notice ->
+                if (notice != null) {
+                    snackbar.showSnackbar(notice)
+                    viewModel.clearGeoNotice()
+                }
+            }
         }
-        viewModel.toast.collectLatest { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+        launch {
+            viewModel.toast.collectLatest { snackbar.showSnackbar(it) }
+        }
     }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        StatusCard(state.mode != MockMode.IDLE, state.current, state.error)
+        StatusCard(state)
 
-        pendingMessage?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
-
-        Text(if (fixedName != null) "Fixed position — $fixedName" else "Fixed position", style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (fixedName != null) "Fixed position — $fixedName" else "Fixed position",
+            style = MaterialTheme.typography.titleMedium,
+        )
         LatLonField(value = latLng, onValue = viewModel::onLatLngChanged, modifier = Modifier.fillMaxWidth())
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = {
                     if (state.mode == MockMode.IDLE) {
@@ -114,9 +136,9 @@ fun HomeScreen(viewModel: AppViewModel) {
             ) {
                 Text(if (state.mode == MockMode.IDLE) "Start" else "Stop")
             }
-            IconButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
-                LongPressTooltip("Open in maps") {
-                Icon(Icons.Filled.Visibility, contentDescription = "Open in maps")
+            LongPressTooltip("Open in maps") {
+                IconButton(onClick = { viewModel.openInMaps(state.current) }, enabled = state.current != null) {
+                    Icon(Icons.Filled.Visibility, contentDescription = "Open in maps")
                 }
             }
         }
@@ -133,84 +155,123 @@ fun HomeScreen(viewModel: AppViewModel) {
 
         FavouritesCard(
             bookmarks = bookmarks,
-            expanded = showFavs,
             canAddCurrent = state.current != null || state.fixed != null,
-            onToggleExpanded = { showFavs = !showFavs },
             onAddCurrent = { viewModel.addCurrentToFavourites() },
             onAddManual = { showAddFav = true },
+            onSort = { showSortDialog = true },
             onStart = { b -> viewModel.requestNotifIfNeeded { viewModel.startFixedFromBookmark(b) } },
             onEditOne = { b -> editing = b },
-            onDeleteOne = { b -> viewModel.deleteBookmark(b) },
             onDeleteMany = { ids -> viewModel.deleteBookmarks(ids) },
             onReorder = { ids -> viewModel.reorderBookmarks(ids) },
         )
+    }
 
-        editing?.let { b ->
-            EditBookmarkDialog(
-                initial = b.label,
-                onDismiss = { editing = null },
-                onSave = { newLabel ->
-                    if (newLabel.isNotBlank()) viewModel.renameBookmark(b, newLabel)
-                    editing = null
-                },
-            )
-        }
-        if (showAddFav) {
-            AddFavouriteDialog(
-                onDismiss = { showAddFav = false },
-                onSave = { label, point ->
-                    if (bookmarks.any { abs(it.lat - point.lat) < 1e-6 && abs(it.lng - point.lng) < 1e-6 }) {
-                        Toast.makeText(context, "Favourite already exists at this location", Toast.LENGTH_SHORT).show()
-                    } else {
-                        viewModel.addBookmark(label, point)
-                    }
-                    showAddFav = false
-                },
-            )
-        }
+    editing?.let { b ->
+        EditBookmarkDialog(
+            initial = b.label,
+            onDismiss = { editing = null },
+            onSave = { newLabel ->
+                if (newLabel.isNotBlank()) viewModel.renameBookmark(b, newLabel)
+                editing = null
+            },
+        )
+    }
+    if (showAddFav) {
+        AddFavouriteDialog(
+            onDismiss = { showAddFav = false },
+            onSave = { label, point ->
+                viewModel.addBookmark(label, point)
+                showAddFav = false
+            },
+        )
+    }
+    if (showSortDialog) {
+        RadioOptionDialog(
+            title = "Sort favourites by",
+            options = FavouritesSortMode.entries.map { it.label to it },
+            selected = { it == sortMode },
+            onSelect = { viewModel.setSortMode(it); showSortDialog = false },
+            onDismiss = { showSortDialog = false },
+        )
     }
 }
 
+/** Live mocking status: state, current coordinates (copyable), and any engine error. */
 @Composable
-private fun StatusCard(active: Boolean, current: GeoPoint?, error: String?) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
-        containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-    )) {
-        Column(Modifier.padding(16.dp)) {
-            Text(if (active) "● Mocking active" else "○ Mocking off", style = MaterialTheme.typography.titleMedium)
-            current?.let {
-                Text("$it", style = MaterialTheme.typography.bodyLarge)
-            } ?: Text("No position set yet", style = MaterialTheme.typography.bodyMedium)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+private fun StatusCard(state: MockUiState) {
+    val active = state.mode != MockMode.IDLE
+    val current = state.current
+    val snackbar = LocalFeignSnackbar.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (active) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        if (active) Icons.Rounded.GpsFixed else Icons.Rounded.GpsOff,
+                        contentDescription = null,
+                        tint = if (active) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(if (active) "Mocking active" else "Mocking off", style = MaterialTheme.typography.titleMedium)
+                }
+                if (current != null) {
+                    Text(formatLatLon(current), style = MaterialTheme.typography.headlineSmall)
+                } else {
+                    Text("No position set yet", style = MaterialTheme.typography.bodyMedium)
+                }
+                state.error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (current != null) {
+                LongPressTooltip("Copy coordinates") {
+                    IconButton(onClick = {
+                        val clip = ClipData.newPlainText("Feign position", formatLatLon(current))
+                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+                        scope.launch { snackbar.showSnackbar("Coordinates copied") }
+                    }) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy coordinates")
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun JoystickRow(enabled: Boolean, canDraw: Boolean, onToggle: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("Joystick", style = MaterialTheme.typography.titleMedium)
+    ListItem(
+        leadingContent = { Icon(Icons.Rounded.Gamepad, contentDescription = null) },
+        headlineContent = { Text("Joystick") },
+        supportingContent = {
             Text(
                 if (!canDraw) "Grant overlay access" else "Overlay while mocking",
                 style = MaterialTheme.typography.bodySmall,
             )
-        }
-        Switch(checked = enabled, onCheckedChange = onToggle)
-    }
+        },
+        trailingContent = { Switch(checked = enabled, onCheckedChange = onToggle) },
+        modifier = Modifier.fillMaxWidth().clickable { onToggle(!enabled) },
+    )
 }
 
 @Composable
 private fun FavouritesCard(
     bookmarks: List<Bookmark>,
-    expanded: Boolean,
     canAddCurrent: Boolean,
-    onToggleExpanded: () -> Unit,
     onAddCurrent: () -> Unit,
     onAddManual: () -> Unit,
+    onSort: () -> Unit,
     onStart: (Bookmark) -> Unit,
     onEditOne: (Bookmark) -> Unit,
-    onDeleteOne: (Bookmark) -> Unit,
     onDeleteMany: (List<Long>) -> Unit,
     onReorder: (List<Long>) -> Unit,
 ) {
@@ -218,59 +279,59 @@ private fun FavouritesCard(
     val selected = remember { mutableStateListOf<Long>() }
     var confirmIds by remember { mutableStateOf<List<Long>?>(null) }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Favourites", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                FilledTonalIconButton(onClick = { editMode = !editMode; selected.clear() }) {
-                    LongPressTooltip("Edit favourites") {
-                    Icon(Icons.Filled.Edit, contentDescription = if (editMode) "Done" else "Edit")
+                LongPressTooltip("Sort favourites") {
+                    FilledTonalIconButton(onClick = onSort) {
+                        Icon(Icons.Rounded.Sort, contentDescription = "Sort favourites")
+                    }
+                }
+                LongPressTooltip(if (editMode) "Done editing" else "Edit favourites") {
+                    FilledTonalIconButton(onClick = { editMode = !editMode; selected.clear() }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = if (editMode) "Done" else "Edit")
                     }
                 }
                 LongPressTooltip("Add favourite") {
-                FilledTonalIconButton(onClick = onAddManual) { Icon(Icons.Filled.Add, contentDescription = "Add") }
+                    FilledTonalIconButton(onClick = onAddManual) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Add favourite")
+                    }
                 }
-                FilledTonalIconButton(onClick = onAddCurrent, enabled = canAddCurrent) {
-                    LongPressTooltip("Add current position") {
-                    Icon(Icons.Filled.AddLocation, contentDescription = "Add current")
+                LongPressTooltip("Add current position") {
+                    FilledTonalIconButton(onClick = onAddCurrent, enabled = canAddCurrent) {
+                        Icon(Icons.Rounded.AddLocation, contentDescription = "Add current position")
                     }
                 }
             }
 
-            if (bookmarks.isEmpty()) {
-                Text("No favourites.", style = MaterialTheme.typography.bodySmall)
-            } else if (editMode) {
-                FavouritesEditor(
-                    bookmarks = bookmarks,
-                    selected = selected,
-                    expanded = expanded,
-                    onToggleExpanded = onToggleExpanded,
-                    onStart = onStart,
-                    onEditOne = onEditOne,
-                    onDeleteOneRequest = { b -> confirmIds = listOf(b.id) },
-                    onReorder = onReorder,
+            when {
+                bookmarks.isEmpty() -> Text(
+                    "No favourites yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
-                if (selected.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = { confirmIds = selected.toList() },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (selected.size == 1) "Delete 1 favourite" else "Delete ${selected.size} favourites") }
-                }
-            } else {
-                val visible = if (expanded) bookmarks else bookmarks.take(3)
-                visible.forEach { b ->
-                    TextButton(onClick = { onStart(b) }, modifier = Modifier.fillMaxWidth()) {
-                        Column(horizontalAlignment = Alignment.Start) {
-                            Text(b.label)
-                            Text("${b.lat}, ${b.lng}", style = MaterialTheme.typography.bodySmall)
+                editMode -> {
+                    FavouritesEditor(
+                        bookmarks = bookmarks,
+                        selected = selected,
+                        onEditOne = onEditOne,
+                        onDeleteOneRequest = { b -> confirmIds = listOf(b.id) },
+                        onReorder = onReorder,
+                    )
+                    if (selected.isNotEmpty()) {
+                        Button(
+                            onClick = { confirmIds = selected.toList() },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(if (selected.size == 1) "Delete 1 favourite" else "Delete ${selected.size} favourites")
                         }
                     }
                 }
-                if (bookmarks.size > 3) {
-                    TextButton(onClick = onToggleExpanded, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (expanded) "Show less" else "View all (${bookmarks.size})")
-                    }
-                }
+                else -> bookmarks.forEach { b -> FavouriteRow(b.label, formatLatLon(GeoPoint(b.lat, b.lng))) { onStart(b) } }
             }
         }
     }
@@ -290,14 +351,24 @@ private fun FavouritesCard(
     }
 }
 
+/** A favourite row in view mode: tap starts mocking at it. */
+@Composable
+private fun FavouriteRow(title: String, subtitle: String, onClick: () -> Unit) {
+    ListItem(
+        leadingContent = {
+            Icon(Icons.Rounded.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        },
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+    )
+}
+
 /** Edit-mode favourites: checkboxes, drag handles, per-row edit/delete. */
 @Composable
 private fun FavouritesEditor(
     bookmarks: List<Bookmark>,
     selected: SnapshotStateList<Long>,
-    expanded: Boolean,
-    onToggleExpanded: () -> Unit,
-    onStart: (Bookmark) -> Unit,
     onEditOne: (Bookmark) -> Unit,
     onDeleteOneRequest: (Bookmark) -> Unit,
     onReorder: (List<Long>) -> Unit,
@@ -331,15 +402,17 @@ private fun FavouritesEditor(
                     checked = b.id in selected,
                     onCheckedChange = { checked -> if (checked) selected.add(b.id) else selected.remove(b.id) },
                 )
-                Row(Modifier.weight(1f)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(b.label, Modifier.weight(1f))
-                    IconButton(onClick = { onEditOne(b) }) { Icon(Icons.Filled.Edit, contentDescription = "Rename") }
+                    IconButton(onClick = { onEditOne(b) }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = "Rename ${b.label}")
+                    }
                     IconButton(onClick = { onDeleteOneRequest(b) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                        Icon(Icons.Rounded.Delete, contentDescription = "Delete ${b.label}")
                     }
                 }
                 Icon(
-                    Icons.Filled.Menu,
+                    Icons.Rounded.DragHandle,
                     contentDescription = "Drag to reorder",
                     modifier = Modifier.detectReorder(reorderState),
                 )

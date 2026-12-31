@@ -76,7 +76,7 @@ class FeignLocationTileService : TileService() {
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = getString(if (active) R.string.tile_location_on else R.string.tile_location_off)
         tile.subtitle = getString(R.string.tile_location_label)
-        tile.icon = Icon.createWithResource(this, if (active) R.drawable.ic_tile_location else R.drawable.ic_tile_location)
+        tile.icon = Icon.createWithResource(this, R.drawable.ic_tile_location)
         tile.updateTile()
     }
 

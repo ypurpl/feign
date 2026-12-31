@@ -92,4 +92,19 @@ class BookmarksRepository @Inject constructor(private val dao: BookmarkDao) {
 
     /** True if a bookmark already exists at the given coordinates (within ~1m). */
     suspend fun hasAt(lat: Double, lng: Double): Boolean = dao.existsAt(lat, lng)
+
+    fun observeByName(): Flow<List<Bookmark>> = dao.observeByName()
+
+    fun observeByLastUsed(): Flow<List<Bookmark>> = dao.observeByLastUsed()
+
+    fun observeByDateAdded(): Flow<List<Bookmark>> = dao.observeByDateAdded()
+
+    fun observeByCustomOrder(): Flow<List<Bookmark>> = dao.observeByCustomOrder()
+
+    /** Updates last_used_at for a bookmark when it's selected. */
+    suspend fun markUsed(id: Long) {
+        dao.getById(id)?.let { b ->
+            dao.update(b.copy(lastUsedAt = System.currentTimeMillis()))
+        }
+    }
 }
