@@ -1,7 +1,6 @@
 package purpl.feign.qstile
 
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
@@ -78,11 +77,5 @@ class FeignLocationTileService : TileService() {
         tile.subtitle = getString(R.string.tile_location_label)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile_location)
         tile.updateTile()
-    }
-
-    companion object {
-        fun component() = ComponentName(
-            "purpl.feign", "purpl.feign.qstile.FeignLocationTileService"
-        )
     }
 }

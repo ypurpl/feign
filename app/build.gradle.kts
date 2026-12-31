@@ -39,6 +39,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Side-by-side with the release install: its own package ID and label.
+            applicationIdSuffix = ".debug"
+            // Overrides values/strings.xml (build-type resValues win the merge).
+            resValue("string", "app_name", "Feign Debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
