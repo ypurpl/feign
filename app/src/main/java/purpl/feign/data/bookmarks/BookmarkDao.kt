@@ -42,4 +42,19 @@ interface BookmarkDao {
 
     @Query("UPDATE bookmarks SET sort_order = :order WHERE id = :id")
     suspend fun updateOrder(id: Long, order: Int)
+
+    @Query("SELECT 1 FROM bookmarks WHERE lat = :lat AND lng = :lng LIMIT 1")
+    suspend fun existsAt(lat: Double, lng: Double): Boolean
+
+    @Query("SELECT * FROM bookmarks ORDER BY label ASC")
+    fun observeByName(): Flow<List<Bookmark>>
+
+    @Query("SELECT * FROM bookmarks ORDER BY last_used_at DESC")
+    fun observeByLastUsed(): Flow<List<Bookmark>>
+
+    @Query("SELECT * FROM bookmarks ORDER BY created_at DESC")
+    fun observeByDateAdded(): Flow<List<Bookmark>>
+
+    @Query("SELECT * FROM bookmarks ORDER BY sort_order ASC, updated_at DESC")
+    fun observeByCustomOrder(): Flow<List<Bookmark>>
 }

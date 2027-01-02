@@ -27,3 +27,6 @@ Thumbs.db
 
 # piolium
 piolium/
+
+# Python tooling (tools/)
+__pycache__/

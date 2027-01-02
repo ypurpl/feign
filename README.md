@@ -20,18 +20,23 @@ WorkManager, Coroutines.
   *Mock trip* (tap = trip dialog).
 - **Homescreen widget** (Glance): responsive — compact = start/stop; resized large = button +
   favourites rail.
-- **Favourites** (built into Home): quick add-current, rename, tap-to-start, and **scheduled
-  auto-backup** to a user-chosen SAF folder (WorkManager), fully offline, with "backup now" and
-  last-backup time.
+- **Favourites** (built into Home): quick add-current, rename, tap-to-start, search, sort,
+  swipe-to-delete with **undo**, and **scheduled auto-backup** to a user-chosen SAF folder
+  (WorkManager), fully offline, with "backup now" and last-backup time.
 - **`geo:` intent support** modeled on FakeTraveler's robust handling (cold-start + `onNewIntent`,
   strict parse, graceful fallback).
-- Clean, terse UI in a Material 3 Expressive style (expressive shapes + typography, dynamic color).
+- **Material 3 Expressive UI**, built the Android 17 way: Navigation 3 scene shell (a back
+  stack per tab, predictive back, adaptive navigation bar / rail), Material Symbols icon set,
+  expressive shapes + typography + motion, dynamic color with a curated Feign palette option,
+  haptic feedback, first-launch checklist, trip distance/speed readouts, wavy progress.
 
 ## Requirements
 
-- Android Studio (current stable, recommends SDK 36)
+- Android Studio (current stable)
 - JDK 17+ (Android Studio's bundled JDK works)
-- Android SDK Platform 36
+- Android SDK Platform 37 (minor API 2)
+
+AGP 9 builds with its built-in Kotlin; Gradle 9.9.4 comes via the wrapper.
 
 ## Build
 
@@ -41,6 +46,33 @@ WorkManager, Coroutines.
 ```
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Versioning & releases
+
+The app version has a **single source of truth** — `gradle/libs.versions.toml`:
+
+```toml
+[versions]
+appVersionCode = "3"
+appVersionName = "0.2.0"
+```
+
+`app/build.gradle.kts` applies both values (`versionCode` / `versionName`), the
+running app shows them under **Settings → About** (via `BuildConfig`), and
+`AndroidManifest.xml` documents the arrangement (the legacy
+`android:versionName` / `android:versionCode` manifest attributes are no-ops —
+AGP owns them).
+
+**To release:** bump `appVersionCode` (always) and `appVersionName` (per
+release), commit, and push to `main`. GitHub Actions then:
+
+1. detects the change (diffs the version catalog against the previous commit),
+2. builds the release APKs — unsigned (the F-Droid reproducible artifact) and,
+   when the `SIGNING_*` repo secrets are set, signed,
+3. cuts a GitHub release tagged `v<appVersionName>+<appVersionCode>` with both APKs.
+
+Pushing a `v*` tag manually releases that tag as-is. Every push to `main` also
+uploads a versioned debug artifact (`feign-debug-<name>+<code>`).
 
 ## Usage
 

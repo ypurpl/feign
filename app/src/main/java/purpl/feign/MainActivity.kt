@@ -57,8 +57,9 @@ class MainActivity : ComponentActivity() {
         handleGeoIntent(intent)
 
         setContent {
-            val settings by viewModel.settings.collectAsStateWithLifecycle()
-            FeignTheme(settings) {
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val palette by viewModel.palette.collectAsStateWithLifecycle()
+            FeignTheme(themeMode, palette) {
                 AppRoot(viewModel = viewModel)
             }
         }

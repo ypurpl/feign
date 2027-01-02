@@ -24,7 +24,6 @@ class BackupManager @Inject constructor(
     private val bookmarks: BookmarksRepository,
     private val settings: SettingsRepository,
 ) {
-    /** @return true on success. false when no folder is set or the write fails. */
     /** @return null on success, otherwise an explanatory error message. */
     suspend fun backupNow(): String? {
         val treeUri = settings.settings.first().backupFolderUri?.let(Uri::parse)
@@ -73,6 +72,41 @@ class BackupManager @Inject constructor(
         }
     }
 
+    /** Lists available backup files in the SAF folder. */
+    suspend fun listBackups(): List<BackupInfo> {
+        val treeUri = settings.settings.first().backupFolderUri?.let(Uri::parse)
+            ?: return emptyList()
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+        val list = context.contentResolver.query(children, null, null, null, null) ?: return emptyList()
+        val result = mutableListOf<BackupInfo>()
+        list.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID))
+                val name = c.getString(c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME))
+                if (!name.startsWith("feign-backup-")) continue
+                val last = c.getLong(c.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_LAST_MODIFIED))
+                result.add(BackupInfo(id, name, last))
+            }
+        }
+        return result.sortedByDescending { it.lastModified }
+    }
+
+    /** Restores bookmarks from a specific backup file. Returns imported count or error. */
+    suspend fun restoreFromBackup(backupId: String): Result<Int> {
+        val treeUri = settings.settings.first().backupFolderUri?.let(Uri::parse)
+            ?: return Result.failure(Exception("No backup folder configured"))
+        val backupUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, backupId)
+        return try {
+            context.contentResolver.openInputStream(backupUri)?.use { stream ->
+                val json = stream.readBytes().decodeToString()
+                val count = bookmarks.importJson(json)
+                Result.success(count)
+            } ?: Result.failure(Exception("Could not open backup file"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     /** The folder's own document URI (avoids emulator tree-URI createDocument bug). */
     private fun folderDocument(treeUri: Uri): Uri =
         DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
@@ -97,6 +131,12 @@ class BackupManager @Inject constructor(
             runCatching { DocumentsContract.deleteDocument(context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(treeUri, id)) }
         }
     }
+
+    data class BackupInfo(
+        val id: String,
+        val name: String,
+        val lastModified: Long,
+    )
 
     companion object {
         private val STAMP = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)

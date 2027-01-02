@@ -8,22 +8,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.bookmarks.BookmarksRepository
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.components.parseLatLon
 import purpl.feign.data.settings.AppSettings
+import purpl.feign.data.settings.PaletteMode
 import purpl.feign.data.settings.SettingsRepository
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.geouri.GeoUri
@@ -33,7 +35,9 @@ import purpl.feign.core.system.SystemSettingsLinks
 import purpl.feign.data.backup.BackupManager
 import purpl.feign.data.backup.BackupScheduler
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AppViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -45,14 +49,45 @@ class AppViewModel @Inject constructor(
 ) : ViewModel() {
 
     val engineState: StateFlow<MockUiState> = engine.state
+
     val settings: StateFlow<AppSettings> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
-    val bookmarks: StateFlow<List<Bookmark>> =
-        bookmarksRepository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Theme reacts only to themeMode changes — not to every other settings write.
+    val themeMode: StateFlow<ThemeMode> =
+        settingsRepository.settings.map { it.themeMode }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+
+    // Palette reacts only to palette changes (same reasoning as themeMode).
+    val palette: StateFlow<PaletteMode> =
+        settingsRepository.settings.map { it.palette }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PaletteMode.DYNAMIC)
+
+    // Favourites sort order — persisted, and the single driver of the bookmarks stream.
+    private val sortModes: Flow<FavouritesSortMode> = settingsRepository.settings.map { s ->
+        runCatching { FavouritesSortMode.valueOf(s.favouritesSortMode) }
+            .getOrDefault(FavouritesSortMode.CUSTOM)
+    }
+    val sortMode: StateFlow<FavouritesSortMode> = sortModes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FavouritesSortMode.CUSTOM)
+
+    /** The favourites list according to the current sort mode. */
+    val bookmarks: StateFlow<List<Bookmark>> = sortModes.flatMapLatest { mode ->
+        when (mode) {
+            FavouritesSortMode.NAME -> bookmarksRepository.observeByName()
+            FavouritesSortMode.LAST_USED -> bookmarksRepository.observeByLastUsed()
+            FavouritesSortMode.DATE_ADDED -> bookmarksRepository.observeByDateAdded()
+            FavouritesSortMode.CUSTOM -> bookmarksRepository.observeByCustomOrder()
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Switches favourites sort mode (persisted). */
+    fun setSortMode(mode: FavouritesSortMode) {
+        viewModelScope.launch { settingsRepository.setFavouritesSortMode(mode.name) }
+    }
 
     // Home coordinate input ("LAT, LON") + geo-intent prefill.
     val latLngInput = MutableStateFlow("")
-    val pendingGeo = MutableStateFlow<GeoPoint?>(null)
     val geoNotice = MutableStateFlow<String?>(null)
     val backupMessage = MutableStateFlow<String?>(null)
 
@@ -62,6 +97,8 @@ class AppViewModel @Inject constructor(
     val overlayRequest: SharedFlow<Unit> = _overlayRequest.asSharedFlow()
     private val _notifRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val notifRequest: SharedFlow<Unit> = _notifRequest.asSharedFlow()
+    private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val toast: SharedFlow<String> = _toast.asSharedFlow()
 
     private var pendingAction: (() -> Unit)? = null
 
@@ -80,7 +117,6 @@ class AppViewModel @Inject constructor(
     fun onGeoIntent(data: String?) {
         val uri = GeoUri.parse(data ?: return)
         if (uri != null) {
-            pendingGeo.value = GeoPoint(uri.lat, uri.lng)
             geoNotice.value = "Linked geo: ${uri.lat},${uri.lng}"
             applyInputs(uri.lat, uri.lng)
         } else if (data?.startsWith("geo:", ignoreCase = true) == true) {
@@ -116,8 +152,6 @@ class AppViewModel @Inject constructor(
         engine.startFixed(point)
     }
 
-    fun clearPendingGeo() { pendingGeo.value = null }
-
     fun canPostNotifications(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
@@ -140,7 +174,6 @@ class AppViewModel @Inject constructor(
 
     fun stop() = engine.stop()
     fun openInMaps(point: GeoPoint?) = point?.let { SystemSettingsLinks.openInMaps(context, it) }
-    fun openInMapsWithZoom(point: GeoPoint?, zoom: Double?) = point?.let { SystemSettingsLinks.openInMaps(context, it, zoom) }
 
     // ---- Trip ----
     fun startTrip(start: GeoPoint, end: GeoPoint, durationSec: Int) = engine.startTrip(start, end, durationSec)
@@ -149,32 +182,52 @@ class AppViewModel @Inject constructor(
     fun stopTrip() = engine.stopTrip()
 
     // ---- Bookmarks ----
+    /** Adds a favourite; reports a duplicate location through the snackbar [toast] flow. */
     fun addBookmark(label: String, point: GeoPoint) {
-        viewModelScope.launch { bookmarksRepository.upsert(Bookmark(label = label, lat = point.lat, lng = point.lng)) }
+        viewModelScope.launch {
+            if (bookmarksRepository.hasAt(point.lat, point.lng)) {
+                _toast.tryEmit("Favourite already exists at this location")
+                return@launch
+            }
+            bookmarksRepository.upsert(Bookmark(label = label, lat = point.lat, lng = point.lng))
+        }
     }
+
     fun addCurrentToFavourites() {
         val p = engine.state.value.fixed ?: engine.state.value.current ?: return
         viewModelScope.launch {
+            if (bookmarksRepository.hasAt(p.lat, p.lng)) {
+                _toast.tryEmit("Favourite already exists at this location")
+                return@launch
+            }
             bookmarksRepository.upsert(Bookmark(label = "Current position", lat = p.lat, lng = p.lng))
         }
     }
-    fun startFixedFromBookmark(b: Bookmark) = startFixed(GeoPoint(b.lat, b.lng))
+
+    fun startFixedFromBookmark(b: Bookmark) {
+        viewModelScope.launch { bookmarksRepository.markUsed(b.id) }
+        startFixed(GeoPoint(b.lat, b.lng))
+    }
+
     fun deleteBookmark(b: Bookmark) = viewModelScope.launch { bookmarksRepository.delete(b) }
     fun deleteBookmarks(ids: List<Long>) = viewModelScope.launch { for (id in ids) bookmarksRepository.deleteById(id) }
+
+    /** Undo for a favourite delete: re-insert as a fresh row. */
+    fun undoDeleteBookmark(b: Bookmark) =
+        viewModelScope.launch { bookmarksRepository.upsert(b.copy(id = 0)) }
     fun reorderBookmarks(orderedIds: List<Long>) = viewModelScope.launch { bookmarksRepository.reorder(orderedIds) }
     fun renameBookmark(b: Bookmark, label: String) =
         viewModelScope.launch { bookmarksRepository.upsert(b.copy(label = label)) }
     suspend fun importJson(json: String): Int = bookmarksRepository.importJson(json)
-    fun exportJson(): String {
-        val list = bookmarks.value
-        return bookmarksRepository.toJson(list)
-    }
+    fun exportJson(): String = bookmarksRepository.toJson(bookmarks.value)
 
     // ---- Settings ----
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    fun setPalette(mode: PaletteMode) = viewModelScope.launch { settingsRepository.setPalette(mode) }
+    fun setHaptics(enabled: Boolean) = viewModelScope.launch { settingsRepository.setHaptics(enabled) }
+    fun dismissChecklist() = viewModelScope.launch { settingsRepository.setChecklistDismissed(true) }
     fun setProviders(gps: Boolean, network: Boolean) = viewModelScope.launch { settingsRepository.setProviders(gps, network) }
     fun setUpdateFrequency(ms: Long) = viewModelScope.launch { settingsRepository.setUpdateFrequency(ms) }
-    fun setSessionDuration(sec: Long) = viewModelScope.launch { settingsRepository.setSessionDuration(sec) }
     fun setJoystickStep(d: Double) = viewModelScope.launch { settingsRepository.setJoystickStep(d) }
     fun setContinueAfterTrip(v: Boolean) = viewModelScope.launch { settingsRepository.setContinueAfterTrip(v) }
     fun setAutoShowJoystick(v: Boolean) = viewModelScope.launch { settingsRepository.setAutoShowJoystick(v) }
@@ -182,7 +235,6 @@ class AppViewModel @Inject constructor(
         settingsRepository.setBackupIntervalDays(days)
         backupScheduler.reschedule(settingsRepository.settings)
     }
-    fun setBackupFolderUri(uri: String?) = viewModelScope.launch { settingsRepository.setBackupFolderUri(uri) }
 
     /** Validates the chosen folder can be written before persisting it. */
     fun setBackupFolderWithProbe(uri: String) {
@@ -207,6 +259,21 @@ class AppViewModel @Inject constructor(
         }
     }
     fun clearBackupMessage() { backupMessage.value = null }
+
+    /** Lists available backup files. */
+    suspend fun listBackups(): List<BackupManager.BackupInfo> = backupManager.listBackups()
+
+    /** Restores from a selected backup. */
+    fun restoreFromBackup(backupId: String) {
+        viewModelScope.launch {
+            val result = backupManager.restoreFromBackup(backupId)
+            backupMessage.value = result.fold(
+                onSuccess = { count -> "Restored $count bookmarks." },
+                onFailure = { e -> "Restore failed: ${e.message}" }
+            )
+        }
+    }
+
     fun persistTripStart(s: String) = viewModelScope.launch { settingsRepository.setTripStart(s) }
     fun persistTripEnd(s: String) = viewModelScope.launch { settingsRepository.setTripEnd(s) }
     fun persistTripDuration(sec: String) = viewModelScope.launch { settingsRepository.setTripDuration(sec.toIntOrNull() ?: 60) }
@@ -220,6 +287,7 @@ class AppViewModel @Inject constructor(
         }
         viewModelScope.launch { settingsRepository.setJoystickEnabled(enabled) }
     }
+
     fun overlayPermissionGranted() {
         viewModelScope.launch { settingsRepository.setJoystickEnabled(true) }
     }

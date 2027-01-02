@@ -2,6 +2,25 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+        App version
+        ───────────
+        Single source of truth: gradle/libs.versions.toml →
+            [versions] appVersionCode / appVersionName
+        Applied by app/build.gradle.kts (versionCode / versionName) and surfaced
+        in-app under Settings → About via BuildConfig.
+
+        To release: bump both values, commit, push to main. CI
+        (.github/workflows/release.yml) diffs the catalog against the previous
+        commit; on a change it builds the release APKs — unsigned (the F-Droid
+        reproducible artifact) plus signed when the SIGNING_* secrets are set —
+        and cuts a GitHub release tagged v<appVersionName>+<appVersionCode>.
+        A manual v* tag release works the same way.
+
+        (The legacy android:versionName / android:versionCode manifest attributes
+        are no-ops — AGP writes them from the build config at manifest merge.)
+    -->
+
     <!-- No INTERNET permission, by design: Feign is fully offline. -->
 
     <!-- Foreground-service notification (Android 13+) + joystick overlay special access. -->
@@ -16,7 +35,7 @@
          A development/signature permission (not runtime-granted); required for the
          app to appear in the mock-location picker so the mock API will accept it. -->
     <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION"
-        tools:ignore="ProtectedPermissions" />
+        tools:ignore="MockLocation,ProtectedPermissions" />
 
     <application
         android:name=".FeignApp"
@@ -77,7 +96,9 @@
             android:name=".ui.qsdialog.FavouritesTileActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Feign.Dialog">
+            android:theme="@style/Theme.Feign.Dialog"
+            android:taskAffinity="${applicationId}.qsdialog"
+            android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -103,6 +124,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="mocks the device GPS/network location for testing via the developer mock-location setting" />
         </service>
+
+        <!-- On-demand WorkManager (we provide the config in FeignApp): drop the auto-initializer. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="remove" />
 
         <!-- Homescreen widget (Glance). -->
         <receiver
