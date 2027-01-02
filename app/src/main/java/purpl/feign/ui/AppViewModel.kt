@@ -25,6 +25,7 @@ import purpl.feign.data.bookmarks.BookmarksRepository
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.components.parseLatLon
 import purpl.feign.data.settings.AppSettings
+import purpl.feign.data.settings.PaletteMode
 import purpl.feign.data.settings.SettingsRepository
 import purpl.feign.data.settings.ThemeMode
 import purpl.feign.geouri.GeoUri
@@ -56,6 +57,11 @@ class AppViewModel @Inject constructor(
     val themeMode: StateFlow<ThemeMode> =
         settingsRepository.settings.map { it.themeMode }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+
+    // Palette reacts only to palette changes (same reasoning as themeMode).
+    val palette: StateFlow<PaletteMode> =
+        settingsRepository.settings.map { it.palette }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PaletteMode.DYNAMIC)
 
     // Favourites sort order — persisted, and the single driver of the bookmarks stream.
     private val sortModes: Flow<FavouritesSortMode> = settingsRepository.settings.map { s ->
@@ -205,6 +211,10 @@ class AppViewModel @Inject constructor(
 
     fun deleteBookmark(b: Bookmark) = viewModelScope.launch { bookmarksRepository.delete(b) }
     fun deleteBookmarks(ids: List<Long>) = viewModelScope.launch { for (id in ids) bookmarksRepository.deleteById(id) }
+
+    /** Undo for a favourite delete: re-insert as a fresh row. */
+    fun undoDeleteBookmark(b: Bookmark) =
+        viewModelScope.launch { bookmarksRepository.upsert(b.copy(id = 0)) }
     fun reorderBookmarks(orderedIds: List<Long>) = viewModelScope.launch { bookmarksRepository.reorder(orderedIds) }
     fun renameBookmark(b: Bookmark, label: String) =
         viewModelScope.launch { bookmarksRepository.upsert(b.copy(label = label)) }
@@ -213,6 +223,9 @@ class AppViewModel @Inject constructor(
 
     // ---- Settings ----
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    fun setPalette(mode: PaletteMode) = viewModelScope.launch { settingsRepository.setPalette(mode) }
+    fun setHaptics(enabled: Boolean) = viewModelScope.launch { settingsRepository.setHaptics(enabled) }
+    fun dismissChecklist() = viewModelScope.launch { settingsRepository.setChecklistDismissed(true) }
     fun setProviders(gps: Boolean, network: Boolean) = viewModelScope.launch { settingsRepository.setProviders(gps, network) }
     fun setUpdateFrequency(ms: Long) = viewModelScope.launch { settingsRepository.setUpdateFrequency(ms) }
     fun setJoystickStep(d: Double) = viewModelScope.launch { settingsRepository.setJoystickStep(d) }

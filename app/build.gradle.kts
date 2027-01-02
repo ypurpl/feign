@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
@@ -8,12 +7,16 @@ plugins {
 
 android {
     namespace = "purpl.feign"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "purpl.feign"
         minSdk = 31
-        targetSdk = 36
+        targetSdk = 37
         // Single source of truth: gradle/libs.versions.toml ([versions] appVersion*).
         // Bump there and push to main to trigger a release build (see .github/workflows/release.yml).
         versionCode = libs.versions.appVersionCode.get().toInt()
@@ -60,12 +63,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+
     buildFeatures {
         compose = true
         buildConfig = true
+        // AGP 9: resValue (debug app_name override) is opt-in.
+        resValues = true
     }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
@@ -88,18 +91,18 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material3.android)
-    implementation(libs.androidx.compose.material.icons)
+    implementation(libs.androidx.compose.material3.window.size)
     implementation(libs.compose.reorderable)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // Navigation
-    implementation(libs.androidx.navigation.compose)
+    // Navigation 3 — three back stacks (Home / Trip / Settings), predictive back.
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
     // Hilt / DI
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.hilt.work)
 
     // Room

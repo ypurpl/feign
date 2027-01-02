@@ -1,31 +1,37 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package purpl.feign.ui.trip
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,16 +41,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
 import purpl.feign.core.engine.MockMode
+import purpl.feign.core.engine.TripInfo
+import purpl.feign.core.util.GeoMath
 import purpl.feign.data.bookmarks.Bookmark
 import purpl.feign.data.model.GeoPoint
 import purpl.feign.ui.AppViewModel
+import purpl.feign.ui.components.ExpressivePickerField
 import purpl.feign.ui.components.LatLonField
+import purpl.feign.ui.components.LongPressTooltip
+import purpl.feign.ui.components.SectionHeader
 import purpl.feign.ui.components.formatLatLon
 import purpl.feign.ui.components.parseLatLon
+import purpl.feign.ui.components.rememberConfirmHaptic
+import purpl.feign.ui.components.rememberTapHaptic
+import purpl.feign.ui.icons.FeignIcons
+import purpl.feign.ui.icons.vector
+import kotlin.math.abs
 
 /** Trip endpoints: current position, custom coordinates, or a favourite. */
 private sealed interface TripEndpoint {
@@ -79,11 +96,22 @@ private fun persistRaw(endpoint: TripEndpoint?): String? = when (endpoint) {
     null -> null
 }
 
+/**
+ * Trip: simulate a route between two points.
+ *
+ * 1. **Hero** — while a trip runs: progress, wavy indicator, elapsed/remaining
+ *    time, endpoint chips and pause/stop controls.
+ * 2. **Setup** — start/end point pickers, custom coordinate fields, duration,
+ *    distance/speed readout and the big start button.
+ */
 @Composable
 fun TripScreen(viewModel: AppViewModel) {
     val state by viewModel.engineState.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val current by remember(state.current) { mutableStateOf(state.current) }
+    val tapHaptic = rememberTapHaptic(settings.hapticsEnabled)
+    val confirmHaptic = rememberConfirmHaptic(settings.hapticsEnabled)
 
     var start by remember { mutableStateOf<TripEndpoint?>(null) }
     var end by remember { mutableStateOf<TripEndpoint?>(null) }
@@ -108,101 +136,217 @@ fun TripScreen(viewModel: AppViewModel) {
     val startPoint = start?.resolve(current)
     val endPoint = end?.resolve(current)
 
+    // Favourite labels for the running trip's endpoints (for the hero subtitle).
+    val routeLabel = remember(state.trip, bookmarks) {
+        val trip = state.trip ?: return@remember null
+        fun labelFor(p: GeoPoint) = bookmarks.firstOrNull {
+            abs(it.lat - p.lat) < 1e-6 && abs(it.lng - p.lng) < 1e-6
+        }?.label
+        val from = labelFor(trip.start)
+        val to = labelFor(trip.end)
+        when {
+            from != null && to != null -> "$from → $to"
+            from != null -> from
+            to != null -> to
+            else -> null
+        }
+    }
+
+    val pickerOptions = remember(bookmarks, current != null) {
+        buildList<Pair<String, TripEndpoint>> {
+            add(
+                (if (current != null) "Current position" else "Current (unmocked) position") to
+                    TripEndpoint.Current,
+            )
+            add("Custom coordinates" to TripEndpoint.Custom(""))
+            bookmarks.forEach {
+                add(it.label to (TripEndpoint.BookmarkPoint(it.id, it.label, it.lat, it.lng) as TripEndpoint))
+            }
+        }
+    }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val trip = state.trip
         if (state.mode == MockMode.TRIP && trip != null) {
-            Card(
-                Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            ) {
-                Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                    Text("Trip running — ${(trip.progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(progress = { trip.progress }, modifier = Modifier.fillMaxWidth())
-                    Text("${formatLatLon(trip.start)} → ${formatLatLon(trip.end)}", style = MaterialTheme.typography.bodySmall)
+            TripRunningCard(
+                trip = trip,
+                routeLabel = routeLabel,
+                onPauseResume = {
+                    tapHaptic()
+                    if (trip.pausedAtMs == null) viewModel.pauseTrip() else viewModel.resumeTrip()
+                },
+                onStop = {
+                    confirmHaptic()
+                    viewModel.stopTrip()
+                },
+            )
+        } else {
+            IdleHeroCard()
+        }
+
+        // ---- Setup card ----
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionHeader(title = "Trip", icon = FeignIcons.Route)
+
+                val startEndpoint = start
+                ExpressivePickerField(
+                    label = "Start point",
+                    value = when (startEndpoint) {
+                        TripEndpoint.Current ->
+                            if (current != null) "Current position" else "Current (unmocked) position"
+                        is TripEndpoint.Custom -> "Custom — ${startEndpoint.raw.ifBlank { "enter coordinates" }}"
+                        is TripEndpoint.BookmarkPoint -> startEndpoint.label
+                        null -> "Not selected"
+                    },
+                    options = pickerOptions,
+                    selected = { option -> sameEndpoint(option, start) },
+                    onSelect = { picked ->
+                        tapHaptic()
+                        start = picked
+                        if (picked !is TripEndpoint.Custom) persistEndpoint(viewModel, picked, startKey = true)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (start is TripEndpoint.Custom) {
+                    LatLonField(
+                        (start as TripEndpoint.Custom).raw,
+                        { raw ->
+                            start = TripEndpoint.Custom(raw)
+                            viewModel.persistTripStart(raw)
+                        },
+                        label = "Start (LAT, LON)",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                val endEndpoint = end
+                ExpressivePickerField(
+                    label = "End point",
+                    value = when (endEndpoint) {
+                        TripEndpoint.Current ->
+                            if (current != null) "Current position" else "Current (unmocked) position"
+                        is TripEndpoint.Custom -> "Custom — ${endEndpoint.raw.ifBlank { "enter coordinates" }}"
+                        is TripEndpoint.BookmarkPoint -> endEndpoint.label
+                        null -> "Not selected"
+                    },
+                    options = pickerOptions,
+                    selected = { option -> sameEndpoint(option, end) },
+                    onSelect = { picked ->
+                        tapHaptic()
+                        end = picked
+                        if (picked !is TripEndpoint.Custom) persistEndpoint(viewModel, picked, startKey = false)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (end is TripEndpoint.Custom) {
+                    LatLonField(
+                        (end as TripEndpoint.Custom).raw,
+                        { raw ->
+                            end = TripEndpoint.Custom(raw)
+                            viewModel.persistTripEnd(raw)
+                        },
+                        label = "End (LAT, LON)",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                OutlinedTextField(
+                    value = durationSec,
+                    onValueChange = { durationSec = it.filter { c -> c.isDigit() }; viewModel.persistTripDuration(durationSec) },
+                    label = { Text("Duration (seconds)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                if (startPoint != null && endPoint != null) {
+                    val meters = GeoMath.distanceMeters(startPoint, endPoint)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { if (trip.pausedAtMs == null) viewModel.pauseTrip() else viewModel.resumeTrip() }) {
-                            Text(if (trip.pausedAtMs == null) "Pause" else "Resume")
-                        }
-                        OutlinedButton(onClick = { viewModel.stopTrip() }) { Text("Stop") }
+                        AssistChip(
+                            onClick = {},
+                            modifier = Modifier.weight(1f),
+                            label = {
+                                Text(
+                                    GeoMath.formatDistance(meters),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    FeignIcons.Straighten.vector(),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(AssistChipDefaults.IconSize),
+                                )
+                            },
+                        )
+                        AssistChip(
+                            onClick = {},
+                            modifier = Modifier.weight(1f),
+                            label = {
+                                Text(
+                                    GeoMath.formatSpeed(meters, durationSec.toIntOrNull() ?: 60),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    FeignIcons.Speed.vector(),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(AssistChipDefaults.IconSize),
+                                )
+                            },
+                        )
                     }
+                }
+
+                Button(
+                    onClick = {
+                        val s = startPoint
+                        val e = endPoint
+                        if (s != null && e != null) {
+                            confirmHaptic()
+                            viewModel.requestNotifIfNeeded {
+                                viewModel.startTrip(s, e, durationSec.toIntOrNull() ?: 60)
+                            }
+                        }
+                    },
+                    enabled = startPoint != null && endPoint != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Icon(FeignIcons.PlayArrow.vector(), contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Start trip", style = MaterialTheme.typography.titleMedium)
+                }
+
+                if (startPoint == null || endPoint == null) {
+                    Text(
+                        tripError(startPoint != null, endPoint != null, start, end),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }
 
-        Text("Trip simulation", style = MaterialTheme.typography.titleLarge)
-
-        Text("Start point", style = MaterialTheme.typography.titleMedium)
-        PointPicker(
-            selected = start,
-            bookmarks = bookmarks,
-            hasCurrent = current != null,
-            onSelect = { picked ->
-                start = picked
-                if (picked !is TripEndpoint.Custom) persistEndpoint(viewModel, picked, startKey = true)
-            },
-        )
-        if (start is TripEndpoint.Custom) {
-            LatLonField(
-                (start as TripEndpoint.Custom).raw,
-                { raw ->
-                    start = TripEndpoint.Custom(raw)
-                    viewModel.persistTripStart(raw)
-                },
-                label = "Start (LAT, LON)",
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        Text("End point", style = MaterialTheme.typography.titleMedium)
-        PointPicker(
-            selected = end,
-            bookmarks = bookmarks,
-            hasCurrent = current != null,
-            onSelect = { picked ->
-                end = picked
-                if (picked !is TripEndpoint.Custom) persistEndpoint(viewModel, picked, startKey = false)
-            },
-        )
-        if (end is TripEndpoint.Custom) {
-            LatLonField(
-                (end as TripEndpoint.Custom).raw,
-                { raw ->
-                    end = TripEndpoint.Custom(raw)
-                    viewModel.persistTripEnd(raw)
-                },
-                label = "End (LAT, LON)",
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        OutlinedTextField(
-            value = durationSec,
-            onValueChange = { durationSec = it.filter { c -> c.isDigit() }; viewModel.persistTripDuration(durationSec) },
-            label = { Text("Duration (seconds)") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Button(
-            onClick = {
-                val s = startPoint; val e = endPoint
-                if (s != null && e != null) viewModel.startTrip(s, e, durationSec.toIntOrNull() ?: 60)
-            },
-            enabled = startPoint != null && endPoint != null,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Start trip") }
-
-        if (startPoint == null || endPoint == null) {
-            Text(
-                tripError(startPoint != null, endPoint != null, start, end),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -220,71 +364,9 @@ private fun tripError(startOk: Boolean, endOk: Boolean, start: TripEndpoint?, en
         else if (end is TripEndpoint.Custom) "Invalid end coords" else "Pick an end"
 }
 
-/** Field trigger + radio dialog listing current position, custom entry, and every favourite. */
-@Composable
-private fun PointPicker(
-    selected: TripEndpoint?,
-    bookmarks: List<Bookmark>,
-    hasCurrent: Boolean,
-    onSelect: (TripEndpoint) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    val shown = when (selected) {
-        TripEndpoint.Current -> if (hasCurrent) "Current position" else "Current (unmocked) position"
-        is TripEndpoint.Custom -> "Custom — ${selected.raw.ifBlank { "enter coordinates" }}"
-        is TripEndpoint.BookmarkPoint -> selected.label
-        null -> "Not selected"
-    }
-    OutlinedTextField(
-        value = shown,
-        onValueChange = {},
-        readOnly = true,
-        singleLine = true,
-        label = { Text("Point") },
-        trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, contentDescription = null) },
-        modifier = Modifier.fillMaxWidth().clickable { open = true },
-    )
-    if (open) {
-        val options = buildList {
-            add((if (hasCurrent) "Current position" else "Current (unmocked) position") to (TripEndpoint.Current as TripEndpoint))
-            add("Custom coordinates" to (TripEndpoint.Custom("") as TripEndpoint))
-            bookmarks.forEach { add(it.label to (TripEndpoint.BookmarkPoint(it.id, it.label, it.lat, it.lng) as TripEndpoint)) }
-        }
-        val selectedOption: TripEndpoint? = options.firstOrNull { (_, option) -> sameEndpoint(option, selected) }?.second
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Pick point") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    options.forEach { (label, option) ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onSelect(option)
-                                    if (option !is TripEndpoint.Custom) open = false
-                                }
-                                .padding(vertical = 12.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = option == selectedOption,
-                                onClick = null,
-                            )
-                            Text(label, modifier = Modifier.padding(start = 12.dp))
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
-        )
-    }
-}
-
 /**
- * Radio-row equality: two different favourites could share coordinates, and a
- * freshly-built Custom("") must still match the live custom state so its radio
- * shows checked.
+ * Radio/picker equality: two different favourites could share coordinates, and a
+ * freshly-built Custom("") must still match the live custom state.
  */
 private fun sameEndpoint(a: TripEndpoint, b: TripEndpoint?): Boolean = when {
     b == null -> false
@@ -292,4 +374,192 @@ private fun sameEndpoint(a: TripEndpoint, b: TripEndpoint?): Boolean = when {
     a is TripEndpoint.Custom && b is TripEndpoint.Custom -> true
     a is TripEndpoint.BookmarkPoint && b is TripEndpoint.BookmarkPoint -> a.id == b.id
     else -> false
+}
+
+/** "m:ss" clock, minutes unbounded. */
+private fun formatClock(ms: Long): String {
+    val totalSec = ms / 1000
+    return "%d:%02d".format(totalSec / 60, totalSec % 60)
+}
+
+// ---- Idle hero ----
+
+@Composable
+private fun IdleHeroCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Row(
+            Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    FeignIcons.Navigation.vector(),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Simulate a route",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(
+                    "Pick a start and an end point — current position, custom coordinates, or a saved favourite — and Feign walks the route for you.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+// ---- Running hero ----
+
+@Composable
+private fun TripRunningCard(
+    trip: TripInfo,
+    routeLabel: String?,
+    onPauseResume: () -> Unit,
+    onStop: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(52.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        FeignIcons.Navigation.vector(),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Trip in progress",
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    routeLabel?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${(trip.progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    val remainingMs = (trip.durationSec * 1000L - trip.elapsedMs).coerceAtLeast(0)
+                    Text(
+                        "${formatClock(remainingMs)} left · ${formatClock(trip.elapsedMs)} elapsed",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LinearWavyProgressIndicator(
+                    progress = { trip.progress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                    label = {
+                        Text(
+                            formatLatLon(trip.start),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            FeignIcons.PlayArrow.vector(),
+                            contentDescription = null,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize),
+                        )
+                    },
+                )
+                AssistChip(
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                    label = {
+                        Text(
+                            formatLatLon(trip.end),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            FeignIcons.Flag.vector(),
+                            contentDescription = null,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize),
+                        )
+                    },
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilledTonalButton(
+                    onClick = onPauseResume,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                ) {
+                    Icon(
+                        if (trip.pausedAtMs == null) FeignIcons.Pause.vector() else FeignIcons.PlayArrow.vector(),
+                        contentDescription = null,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (trip.pausedAtMs == null) "Pause" else "Resume",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                LongPressTooltip("Stop trip") {
+                    FilledTonalIconButton(onClick = onStop) {
+                        Icon(FeignIcons.Stop.vector(), contentDescription = "Stop trip")
+                    }
+                }
+            }
+        }
+    }
 }

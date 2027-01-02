@@ -17,6 +17,9 @@ private val Context.dataStore by preferencesDataStore(name = "feign_settings")
 
 enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
+/** Color source: wallpaper-derived dynamic color, or the curated Feign palette. */
+enum class PaletteMode(val label: String) { DYNAMIC("Dynamic"), FEIGN("Feign") }
+
 /** User-tunable behavior, persisted via DataStore Preferences. */
 data class AppSettings(
     val updateFrequencyMs: Long = 1_000L,
@@ -41,6 +44,12 @@ data class AppSettings(
     val tripDurationSec: Int = 60,
     // Favourites sort order (FavouritesSortMode name); persisted so the list survives restarts.
     val favouritesSortMode: String = "CUSTOM",
+    // Color source for the theme.
+    val palette: PaletteMode = PaletteMode.DYNAMIC,
+    // Haptic feedback on taps/toggles.
+    val hapticsEnabled: Boolean = true,
+    // First-launch setup checklist dismissed.
+    val checklistDismissed: Boolean = false,
 )
 
 @Singleton
@@ -65,6 +74,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val TRIP_END = stringPreferencesKey("trip_end")
         val TRIP_DURATION = intPreferencesKey("trip_duration_sec")
         val FAVOURITES_SORT_MODE = stringPreferencesKey("favourites_sort_mode")
+        val PALETTE = stringPreferencesKey("palette")
+        val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val CHECKLIST_DISMISSED = booleanPreferencesKey("checklist_dismissed")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -88,6 +100,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             tripEnd = p[Keys.TRIP_END],
             tripDurationSec = p[Keys.TRIP_DURATION] ?: 60,
             favouritesSortMode = p[Keys.FAVOURITES_SORT_MODE] ?: "CUSTOM",
+            palette = runCatching { PaletteMode.valueOf(p[Keys.PALETTE] ?: "DYNAMIC") }
+                .getOrDefault(PaletteMode.DYNAMIC),
+            hapticsEnabled = p[Keys.HAPTICS] ?: true,
+            checklistDismissed = p[Keys.CHECKLIST_DISMISSED] ?: false,
         )
     }
 
@@ -112,6 +128,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setTripEnd(s: String) = edit { it[Keys.TRIP_END] = s }
     suspend fun setTripDuration(sec: Int) = edit { it[Keys.TRIP_DURATION] = sec }
     suspend fun setFavouritesSortMode(mode: String) = edit { it[Keys.FAVOURITES_SORT_MODE] = mode }
+    suspend fun setPalette(mode: PaletteMode) = edit { it[Keys.PALETTE] = mode.name }
+    suspend fun setHaptics(enabled: Boolean) = edit { it[Keys.HAPTICS] = enabled }
+    suspend fun setChecklistDismissed(dismissed: Boolean) = edit { it[Keys.CHECKLIST_DISMISSED] = dismissed }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit { prefs -> block(prefs) }

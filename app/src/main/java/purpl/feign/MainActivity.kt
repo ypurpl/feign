@@ -58,7 +58,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-            FeignTheme(themeMode) {
+            val palette by viewModel.palette.collectAsStateWithLifecycle()
+            FeignTheme(themeMode, palette) {
                 AppRoot(viewModel = viewModel)
             }
         }
